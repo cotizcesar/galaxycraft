@@ -109,9 +109,12 @@ for k, t in enumerate(types):
                (q.split(':') for q in os.environ.get('POS', '').split(',') if q))
     if t in pos:
         x, y = pos[t]
-    serial = 1000 + k
-    units += struct.pack('<IHHHHHHBBBBIHHII', serial, x, y, t, 0, 0x1f, 0x1f, 0, 100, 100, 100, 0, 0, 0, 0, 0)
-    layout.append((t, x, y, names.get(t, '?')))
+    # OWNERS=0,1 places one copy per slot, 160 px apart, so one of them is
+    # the human's whichever slot the client seats the human in.
+    for j, own in enumerate(int(o) for o in os.environ.get('OWNERS', '0').split(',')):
+        serial = 1000 + k + 500 * j
+        units += struct.pack('<IHHHHHHBBBBIHHII', serial, x, y + 160 * j, t, 0, 0x1f, 0x1f, own, 100, 100, 100, 0, 0, 0, 0, 0)
+        layout.append((t, x, y + 160 * j, names.get(t, '?')))
     if os.environ.get('CAGE'):
         # A ring of Pylons (64 px) keeps a wandering critter in place.
         for dx in (-64, 0, 64):
