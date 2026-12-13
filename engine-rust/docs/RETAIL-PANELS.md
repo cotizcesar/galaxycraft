@@ -17,17 +17,18 @@ Indestructible resources and doodads show no health line.
 Tools: `scripts/retail_panels/` (`make_map.py` writes the map as an MPQ,
 `read_units.py` drives the retail client, `compare.py` reads the captures).
 
-**Result: 174 of 190 types match; 16 could not be selected: 15 doodad
+**Result: 175 of 190 types match; 15 could not be selected: doodad
 buildings the retail game does not let you select (Cave, Cantina, Markers,
-Doors...) and the Kakaru (a flying critter that leaves at once).  None
-differs.**  A fourth pass read a Larva of a placed Hatchery (25/25, armor 10).
+Doors...).  None differs.**  A fourth pass read a Larva of a placed Hatchery (25/25, armor 10).
 In Use-Map-Settings games the retail client seats the human in either slot,
 so a map whose units all belong to slot 1 loads "empty" half the time; the
 mission is restarted until the human gets slot 1.
 A third pass caged the Rhynadon and the Ragnasaur in rings of Pylons
 (`CAGE=1`) and read them.  A second pass
 placed only the unread types and read the Broodling (before its timer ran
-out), the Scantid and the Ursadon.
+out), the Scantid and the Ursadon.  A fifth pass (2026-12-12) placed one
+Kakaru per slot (`IDS=94 OWNERS=0,1`); both fly off at once, so the reader
+found the moving sprite by colour and clicked it: 60/60.
 
 | id | unit | hp | shields | armor | damage | retail panel |
 |---|---|---|---|---|---|---|
@@ -113,7 +114,7 @@ out), the Scantid and the Ursadon.
 | 89 | Rhynadon | 60 | - | 0 | - | match (third pass, caged in Pylons: 60/60) |
 | 90 | Bengalaas | 60 | - | 0 | - | match (OCR) |
 | 93 | Scantid | 60 | - | 0 | - | match (second pass: 60/60) |
-| 94 | Kakaru | 60 | - | 0 | - | not readable: flying critter, leaves at once |
+| 94 | Kakaru | 60 | - | 0 | - | match (fifth pass, clicked in flight: 60/60) |
 | 95 | Ragnasaur | 60 | - | 0 | - | match (third pass, caged in Pylons: 60/60) |
 | 96 | Ursadon | 60 | - | 0 | - | match (second pass: 60/60) |
 | 97 | Zerg Lurker Egg | 200 | - | 10 | - | match (checked by eye) |

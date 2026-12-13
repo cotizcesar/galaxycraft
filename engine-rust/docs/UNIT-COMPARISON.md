@@ -20,7 +20,7 @@ checked in `tests/effects_openbw.rs`; training, research and upgrade times in
 | unit + weapon data vs executable | 228 / 228 |
 | measured rate of fire vs cooldown | 69 / 69 |
 | measured damage per hit vs matrix | 65 / 65 |
-| retail panel (hp, shields, armor, damage) | 174 / 190 placeable (the rest cannot be selected in retail) |
+| retail panel (hp, shields, armor, damage) | 175 / 190 placeable (the rest cannot be selected in retail) |
 | buildings | 39 / 39 |
 | add-ons and morphs | 11 / 11 |
 | special attackers | 7 / 7 |
@@ -131,7 +131,7 @@ those are covered per case in the tests above).
 | 91 | Unused | 125 | - | 1 medium | 100/100 | 600 | 0 | 8 | - | - | - (unarmed) | - (unarmed) |  | ok | - (not placeable) |
 | 92 | Unused | 125 | - | 1 medium | 100/100 | 600 | 0 | 7 | - | - | - (unarmed) | - (unarmed) |  | ok | - (not placeable) |
 | 93 | Scantid | 60 | - | 0 small | 1/1 | 1 | 0 | 7 | - | - | - (unarmed) | - (unarmed) |  | ok | match |
-| 94 | Kakaru | 60 | - | 0 small | 1/1 | 1 | 0 | 7 | - | - | - (unarmed) | - (unarmed) |  | ok | not readable: flying critter, leaves at once |
+| 94 | Kakaru | 60 | - | 0 small | 1/1 | 1 | 0 | 7 | - | - | - (unarmed) | - (unarmed) |  | ok | match |
 | 95 | Ragnasaur | 60 | - | 0 small | 1/1 | 1 | 0 | 7 | - | - | - (unarmed) | - (unarmed) |  | ok | match |
 | 96 | Ursadon | 60 | - | 0 small | 1/1 | 1 | 0 | 7 | - | - | - (unarmed) | - (unarmed) |  | ok | match |
 | 97 | Zerg Lurker Egg | 200 | - | 10 medium | 1/1 | 1 | 0 | 4 | - | - | - (unarmed) | - (unarmed) |  | ok | match |
