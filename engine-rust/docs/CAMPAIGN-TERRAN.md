@@ -145,8 +145,12 @@ tiles.  `enter_bunker` used the first Bunker on the map and an 8-pixel
 search square; it now fills the Bunker nearest its location with the
 infantry within 8 tiles.  `player_enemy` / `player_ally` pushed unit
 indices as player numbers.  Ours now hits first at 15 s (Bunkers filled
-when the 22-second trigger runs `EnBk`).  What hits the retail Control
-Tower at 11 s is not identified; ours is not hit in the first 50 s.
+when the 22-second trigger runs `EnBk`).  Update: P4's Siege Tank at
+`(1640, 1209)` acquires the Control Tower `(1376, 1056)` on tick 1 and
+had previously stalled on the cliff detour (`(1660, 1189)`) past its
+256 px acquisition range; `order_idle` target persistence
+(`can_pursue_idle_target`) lets it complete the detour and hit at 5.0 s
+(tick 120, vs ~11 s in retail).
 
 ## Episode I compared with retail (player idle)
 
@@ -161,7 +165,7 @@ Fastest; the retail hit is the first combat seen or heard at the player.
 | 5 Revolution | none in 590 s | none |
 | 6 Norad II | none in 290 s | none |
 | 3 Desperate Alliance | ~54 s (frame ~1280) | 56 s (frame 1344) |
-| 7 The Trump Card | ~11 s (Control Tower) | 15 s |
+| 7 The Trump Card | ~11 s (Control Tower) | 5.0 s (Control Tower) |
 | 8 The Big Push | ~155 s | 146 s |
 | 9 New Gettysburg | ~271 s | 285 s |
 | 10 The Hammer Falls | ~400 s | 372 s |

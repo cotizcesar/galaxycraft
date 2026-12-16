@@ -1,4 +1,9 @@
 address	size	category	tier	module	score
+0x005974c0	27	clean	2	runtime.rs	0
+0x00597510	47	clean	2	runtime.rs	0
+0x0061eeb0	84	clean	2	client.rs	0
+0x006c3080	366	clean	2	runtime.rs	0
+0x00555550	80	clean	3	client.rs	0
 0x0057b5b0	60	clean	3	runtime.rs	0
 0x0057b5f0	60	clean	3	runtime.rs	0
 0x007a44e0	222	clean	3	runtime.rs	0
@@ -75,7 +80,6 @@ address	size	category	tier	module	score
 0x005551a0	31	clean	4	runtime.rs	0
 0x005553a0	79	clean	4	runtime.rs	0
 0x00555540	12	clean	4	runtime.rs	0
-0x00555550	80	clean	4	runtime.rs	0
 0x005555a0	10	clean	4	runtime.rs	0
 0x00555dbc	10	clean	4	runtime.rs	0
 0x005560a0	65	clean	4	runtime.rs	0
@@ -157,8 +161,6 @@ address	size	category	tier	module	score
 0x005890b0	67	clean	4	runtime.rs	0
 0x00589108	83	clean	4	runtime.rs	0
 0x00596d30	141	clean	4	runtime.rs	0
-0x005974c0	27	clean	4	runtime.rs	0
-0x00597510	47	clean	4	runtime.rs	0
 0x00597c00	80	clean	4	runtime.rs	0
 0x00597c50	28	clean	4	runtime.rs	0
 0x0059c889	22	clean	4	runtime.rs	0
@@ -226,7 +228,6 @@ address	size	category	tier	module	score
 0x0061a4b0	12	clean	4	runtime.rs	0
 0x0061a4c0	15	clean	4	runtime.rs	0
 0x0061d7d0	54	clean	4	runtime.rs	0
-0x0061eeb0	84	clean	4	runtime.rs	0
 0x00623870	22	clean	4	runtime.rs	0
 0x0062c3e0	16	clean	4	runtime.rs	0
 0x0062c3f0	28	clean	4	runtime.rs	0
@@ -347,7 +348,6 @@ address	size	category	tier	module	score
 0x006c0ef0	14	clean	4	runtime.rs	0
 0x006c2920	135	clean	4	runtime.rs	0
 0x006c3060	28	clean	4	runtime.rs	0
-0x006c3080	366	clean	4	runtime.rs	0
 0x006c5230	56	clean	4	runtime.rs	0
 0x006c52b0	43	clean	4	runtime.rs	0
 0x006c5590	55	clean	4	runtime.rs	0
@@ -12957,7 +12957,7 @@ address	size	category	tier	module	score
 0x005356a0	59	hub	-	runtime.rs	0
 0x00535710	107	hub	-	runtime.rs	0
 0x005357c0	13	hub	-	runtime.rs	0
-0x005357d0	68	hub	-	runtime.rs	0
+0x005357d0	68	hub	-	client.rs	0
 0x00535830	90	skipped	-	runtime.rs	0
 0x005358a0	53	skipped	-	runtime.rs	0
 0x005359c0	150	skipped	-	runtime.rs	0
@@ -13860,11 +13860,11 @@ address	size	category	tier	module	score
 0x00574845	64	fragment	-	runtime.rs	0
 0x00574a70	523	skipped	-	runtime.rs	0
 0x00574c07	17	obfuscated	-	runtime.rs	0
-0x0057512e	204	fragment	-	runtime.rs	0
-0x005752fa	398	fragment	-	runtime.rs	0
+0x0057512e	204	obfuscated	-	runtime.rs	0
+0x005752fa	398	obfuscated	-	runtime.rs	0
 0x005754cd	8	obfuscated	-	runtime.rs	0
 0x00575a43	71	obfuscated	-	sim.rs	0
-0x00575be4	440	fragment	-	runtime.rs	0
+0x00575be4	440	obfuscated	-	runtime.rs	0
 0x00575c9f	36	obfuscated	-	runtime.rs	0
 0x00575e0d	27	fragment	-	runtime.rs	0
 0x00575e28	380	obfuscated	-	runtime.rs	0
@@ -13921,7 +13921,7 @@ address	size	category	tier	module	score
 0x00579780	137	skipped	-	runtime.rs	0
 0x0057a387	1	obfuscated	-	runtime.rs	0
 0x0057a388	1	obfuscated	-	runtime.rs	0
-0x0057a430	364	obfuscated	-	sim.rs	0
+0x0057a430	364	fragment	-	runtime.rs	0
 0x0057a4b5	17	obfuscated	-	runtime.rs	0
 0x0057a72e	1	obfuscated	-	runtime.rs	0
 0x0057aa14	101	fragment	-	runtime.rs	0
@@ -14018,13 +14018,13 @@ address	size	category	tier	module	score
 0x00585f01	4	obfuscated	-	runtime.rs	0
 0x00585fab	1774	obfuscated	-	runtime.rs	0
 0x00586968	89	fragment	-	runtime.rs	0
-0x005869c1	500	obfuscated	-	runtime.rs	0
+0x005869c1	500	fragment	-	runtime.rs	0
 0x00586fa5	634	fragment	-	runtime.rs	0
 0x005871dc	3	obfuscated	-	runtime.rs	0
 0x005873a7	987	obfuscated	-	runtime.rs	0
 0x0058764e	8	obfuscated	-	runtime.rs	0
 0x00587656	16	obfuscated	-	runtime.rs	0
-0x0058772d	631	obfuscated	-	runtime.rs	0
+0x0058772d	631	fragment	-	runtime.rs	0
 0x005878a5	8	obfuscated	-	runtime.rs	0
 0x00587947	735	obfuscated	-	runtime.rs	0
 0x00587d4e	202	fragment	-	runtime.rs	0
@@ -14063,7 +14063,7 @@ address	size	category	tier	module	score
 0x005890f3	21	fragment	-	runtime.rs	0
 0x0058918d	3	trivial	-	runtime.rs	0
 0x00589190	40	skipped	-	runtime.rs	0
-0x00589202	49	fragment	-	runtime.rs	0
+0x00589202	49	fragment	-	sim.rs	0
 0x00589257	193	fragment	-	sim.rs	0
 0x00589300	23	skipped	-	runtime.rs	0
 0x0058932f	23	skipped	-	runtime.rs	0
@@ -14105,7 +14105,7 @@ address	size	category	tier	module	score
 0x0058bc73	130	fragment	-	runtime.rs	0
 0x0058c0ad	1	trivial	-	runtime.rs	0
 0x0058c122	1	trivial	-	runtime.rs	0
-0x0058c1f3	38	fragment	-	runtime.rs	0
+0x0058c1f3	38	fragment	-	sim.rs	0
 0x0058c775	1	obfuscated	-	runtime.rs	0
 0x0058ca8f	1	trivial	-	runtime.rs	0
 0x0058ca90	47	skipped	-	sim.rs	0
@@ -14183,7 +14183,7 @@ address	size	category	tier	module	score
 0x00591c0f	65	fragment	-	runtime.rs	0
 0x00591df9	62	fragment	-	client.rs	0
 0x00591e37	23	fragment	-	client.rs	0
-0x00591e7e	46	obfuscated	-	runtime.rs	0
+0x00591e7e	46	fragment	-	runtime.rs	0
 0x005925de	285	fragment	-	runtime.rs	0
 0x0059280e	542	fragment	-	runtime.rs	0
 0x00592b45	162	fragment	-	runtime.rs	0
@@ -14307,7 +14307,7 @@ address	size	category	tier	module	score
 0x0059c156	29	obfuscated	-	runtime.rs	0
 0x0059c246	341	fragment	-	runtime.rs	0
 0x0059c4b5	47	fragment	-	runtime.rs	0
-0x0059c730	61	skipped	-	runtime.rs	0
+0x0059c730	61	skipped	-	sim.rs	0
 0x0059c800	30	skipped	-	sim.rs	0
 0x0059c81e	20	skipped	-	runtime.rs	0
 0x0059c832	39	skipped	-	sim.rs	0
@@ -14338,7 +14338,7 @@ address	size	category	tier	module	score
 0x0059f1af	1	trivial	-	runtime.rs	0
 0x0059f232	19	skipped	-	runtime.rs	0
 0x0059f33b	7	trivial	-	runtime.rs	0
-0x0059f472	383	obfuscated	-	sim.rs	0
+0x0059f472	383	fragment	-	sim.rs	0
 0x0059f677	71	fragment	-	sim.rs	0
 0x0059f6c2	75	fragment	-	sim.rs	0
 0x0059f7fc	96	fragment	-	runtime.rs	0
@@ -14392,7 +14392,7 @@ address	size	category	tier	module	score
 0x005a427a	136	obfuscated	-	sim.rs	0
 0x005a430c	13	obfuscated	-	runtime.rs	0
 0x005a4524	160	fragment	-	sim.rs	0
-0x005a4920	12	skipped	-	runtime.rs	0
+0x005a4920	12	skipped	-	unit_anim_tests.rs	0
 0x005a492d	2	obfuscated	-	runtime.rs	0
 0x005a4ae0	14	skipped	-	sim.rs	0
 0x005a4c5f	30	fragment	-	runtime.rs	0
@@ -14439,6 +14439,7 @@ address	size	category	tier	module	score
 0x005ac85d	2261	fragment	-	runtime.rs	0
 0x005ad007	269	fragment	-	runtime.rs	0
 0x005ad114	307	fragment	-	runtime.rs	0
+0x005ad256	1541	obfuscated	-	sim.rs	0
 0x005ae028	173	fragment	-	sim.rs	0
 0x005ae846	33	fragment	-	sim.rs	0
 0x005ae8d6	71	fragment	-	sim.rs	0
@@ -14519,7 +14520,7 @@ address	size	category	tier	module	score
 0x005b5af7	9	fragment	-	runtime.rs	0
 0x005b6600	7	trivial	-	sim.rs	0
 0x005b6a20	9	skipped	-	runtime.rs	0
-0x005b6f10	36	skipped	-	sim.rs	0
+0x005b6f10	36	skipped	-	data.rs	0
 0x005b6fa4	14	obfuscated	-	sim.rs	0
 0x005b70cf	54	fragment	-	runtime.rs	0
 0x005b724f	1	trivial	-	runtime.rs	0
@@ -14527,12 +14528,12 @@ address	size	category	tier	module	score
 0x005b77f9	225	fragment	-	runtime.rs	0
 0x005b798f	131	fragment	-	runtime.rs	0
 0x005b7a2f	332	fragment	-	runtime.rs	0
-0x005b80e0	701	fragment	-	runtime.rs	0
+0x005b80e0	701	obfuscated	-	runtime.rs	0
 0x005b8415	66	obfuscated	-	runtime.rs	0
-0x005b86b0	219	fragment	-	runtime.rs	0
-0x005b878f	713	fragment	-	runtime.rs	0
-0x005b8a8e	359	fragment	-	runtime.rs	0
-0x005b8bf8	24	fragment	-	runtime.rs	0
+0x005b86b0	219	obfuscated	-	runtime.rs	0
+0x005b878f	713	obfuscated	-	runtime.rs	0
+0x005b8a8e	359	obfuscated	-	runtime.rs	0
+0x005b8bf8	24	obfuscated	-	runtime.rs	0
 0x005b941f	77	obfuscated	-	runtime.rs	0
 0x005b946c	124	obfuscated	-	runtime.rs	0
 0x005b9e57	1	obfuscated	-	runtime.rs	0
@@ -14596,7 +14597,7 @@ address	size	category	tier	module	score
 0x005c0229	1	obfuscated	-	runtime.rs	0
 0x005c03a4	18	skipped	-	runtime.rs	0
 0x005c0498	36	fragment	-	runtime.rs	0
-0x005c07f0	13	skipped	-	runtime.rs	0
+0x005c07f0	13	skipped	-	sim.rs	0
 0x005c0930	37	skipped	-	runtime.rs	0
 0x005c0969	73	fragment	-	runtime.rs	0
 0x005c0a40	57	skipped	-	runtime.rs	0
@@ -14620,7 +14621,7 @@ address	size	category	tier	module	score
 0x005c3cf4	7	obfuscated	-	runtime.rs	0
 0x005c3e11	88	obfuscated	-	runtime.rs	0
 0x005c3e6a	754	obfuscated	-	runtime.rs	0
-0x005c43a9	24	obfuscated	-	runtime.rs	0
+0x005c43a9	24	obfuscated	-	client.rs	0
 0x005c44e9	44	fragment	-	runtime.rs	0
 0x005c4663	47	fragment	-	runtime.rs	0
 0x005c47f3	46	fragment	-	runtime.rs	0
@@ -14673,7 +14674,7 @@ address	size	category	tier	module	score
 0x005c7870	24	skipped	-	runtime.rs	0
 0x005c7af0	24	skipped	-	client.rs	0
 0x005c7cc0	85	skipped	-	ai_recovered.rs	0
-0x005c7ea0	58	skipped	-	sim.rs	0
+0x005c7ea0	58	skipped	-	client.rs	0
 0x005c7f36	86	obfuscated	-	ai_recovered.rs	0
 0x005c7f90	36	skipped	-	sim.rs	0
 0x005c7ff2	31	fragment	-	runtime.rs	0
@@ -14729,8 +14730,8 @@ address	size	category	tier	module	score
 0x005ccb0e	36	skipped	-	runtime.rs	0
 0x005ccbd0	51	skipped	-	sim.rs	0
 0x005cd0a6	683	fragment	-	runtime.rs	0
-0x005cd77d	32	obfuscated	-	runtime.rs	0
-0x005cda79	38	obfuscated	-	runtime.rs	0
+0x005cd77d	32	fragment	-	runtime.rs	0
+0x005cda79	38	fragment	-	runtime.rs	0
 0x005cdbdb	638	obfuscated	-	runtime.rs	0
 0x005cde60	189	obfuscated	-	client.rs	0
 0x005cdf6f	2072	obfuscated	-	client.rs	0
@@ -14854,9 +14855,9 @@ address	size	category	tier	module	score
 0x005dd9c3	17	fragment	-	runtime.rs	0
 0x005ddafe	50	fragment	-	runtime.rs	0
 0x005ddd92	51	obfuscated	-	runtime.rs	0
-0x005ddde9	329	fragment	-	runtime.rs	0
-0x005ddf3e	488	fragment	-	runtime.rs	0
-0x005de132	559	obfuscated	-	runtime.rs	0
+0x005ddde9	329	fragment	-	sim.rs	0
+0x005ddf3e	488	fragment	-	sim.rs	0
+0x005de132	559	obfuscated	-	sim.rs	0
 0x005de36d	570	obfuscated	-	runtime.rs	0
 0x005de5b4	828	obfuscated	-	runtime.rs	0
 0x005deb87	753	obfuscated	-	runtime.rs	0
@@ -14986,7 +14987,7 @@ address	size	category	tier	module	score
 0x005e5420	89	skipped	-	runtime.rs	0
 0x005e54d0	112	fragment	-	runtime.rs	0
 0x005e5560	36	skipped	-	runtime.rs	0
-0x005e586a	47	fragment	-	runtime.rs	0
+0x005e586a	47	bnet	-	runtime.rs	0
 0x005e58c2	70	fragment	-	runtime.rs	0
 0x005e5908	75	fragment	-	runtime.rs	0
 0x005e595b	19	fragment	-	runtime.rs	0
@@ -15014,7 +15015,7 @@ address	size	category	tier	module	score
 0x005e6aa3	91	fragment	-	runtime.rs	0
 0x005e6afe	72	fragment	-	runtime.rs	0
 0x005e6bc8	30	fragment	-	runtime.rs	0
-0x005e6d90	597	obfuscated	-	client.rs	0
+0x005e6d90	597	bnet	-	client.rs	0
 0x005e6e94	1	obfuscated	-	runtime.rs	0
 0x005e71c0	58	obfuscated	-	runtime.rs	0
 0x005e71fa	25	obfuscated	-	runtime.rs	0
@@ -15376,7 +15377,7 @@ address	size	category	tier	module	score
 0x0060de60	923	fragment	-	client.rs	0
 0x0060e0dd	54	fragment	-	runtime.rs	0
 0x0060e117	100	obfuscated	-	runtime.rs	0
-0x0060e17b	2948	fragment	-	runtime.rs	0
+0x0060e17b	2948	obfuscated	-	client.rs	0
 0x0060ed26	1198	obfuscated	-	client.rs	0
 0x0060f144	7	obfuscated	-	client.rs	0
 0x0060f1e2	33	obfuscated	-	client.rs	0
@@ -15493,8 +15494,8 @@ address	size	category	tier	module	score
 0x0061da70	91	skipped	-	runtime.rs	0
 0x0061dcf6	3	trivial	-	runtime.rs	0
 0x0061dd00	157	skipped	-	runtime.rs	0
-0x0061dd60	2	trivial	-	runtime.rs	0
-0x0061dd66	23	fragment	-	runtime.rs	0
+0x0061dd60	2	obfuscated	-	runtime.rs	0
+0x0061dd66	23	obfuscated	-	runtime.rs	0
 0x0061dddc	29	fragment	-	client.rs	0
 0x0061ddf9	51	fragment	-	client.rs	0
 0x0061de2c	66	fragment	-	client.rs	0
@@ -15636,7 +15637,7 @@ address	size	category	tier	module	score
 0x006288b6	14	fragment	-	runtime.rs	0
 0x00628a80	99	skipped	-	client.rs	0
 0x00628bf4	47	obfuscated	-	client.rs	0
-0x00628cf0	313	skipped	-	runtime.rs	0
+0x00628cf0	313	skipped	-	client.rs	0
 0x00628eb3	145	obfuscated	-	client.rs	0
 0x00628f46	21	obfuscated	-	client.rs	0
 0x00628f5b	89	obfuscated	-	client.rs	0
@@ -15813,7 +15814,7 @@ address	size	category	tier	module	score
 0x00635d04	85	obfuscated	-	ai_recovered.rs	0
 0x00636740	24	skipped	-	runtime.rs	0
 0x00636960	14	skipped	-	ai_recovered.rs	0
-0x00636c22	147	fragment	-	ai_recovered.rs	0
+0x00636c22	147	fragment	-	sim.rs	0
 0x00637080	45	skipped	-	client.rs	0
 0x00637324	23	skipped	-	runtime.rs	0
 0x00637516	240	fragment	-	client.rs	0
@@ -15896,7 +15897,7 @@ address	size	category	tier	module	score
 0x00647de0	169	fragment	-	runtime.rs	0
 0x00647eb0	44	skipped	-	client.rs	0
 0x00648380	95	skipped	-	runtime.rs	0
-0x00648460	94	skipped	-	runtime.rs	0
+0x00648460	94	skipped	-	client.rs	0
 0x00648540	1449	obfuscated	-	ai_recovered.rs	0
 0x0064877a	1904	obfuscated	-	sim.rs	0
 0x00648dd0	131	fragment	-	runtime.rs	0
@@ -15930,8 +15931,8 @@ address	size	category	tier	module	score
 0x0064c2db	99	fragment	-	runtime.rs	0
 0x0064c400	86	skipped	-	runtime.rs	0
 0x0064c480	83	skipped	-	runtime.rs	0
-0x0064c500	46	skipped	-	runtime.rs	0
-0x0064c52e	74	fragment	-	runtime.rs	0
+0x0064c500	46	skipped	-	client.rs	0
+0x0064c52e	74	fragment	-	client.rs	0
 0x0064c588	8	trivial	-	runtime.rs	0
 0x0064c600	54	skipped	-	runtime.rs	0
 0x0064c640	115	skipped	-	runtime.rs	0
@@ -16098,7 +16099,7 @@ address	size	category	tier	module	score
 0x00657fa6	41	fragment	-	sim.rs	0
 0x00658160	214	skipped	-	client.rs	0
 0x00658240	57	skipped	-	ai_recovered.rs	0
-0x00658360	69	skipped	-	runtime.rs	0
+0x00658360	69	skipped	-	client.rs	0
 0x006585a7	6	trivial	-	ai_recovered.rs	0
 0x006586c6	75	fragment	-	ai_recovered.rs	0
 0x00658720	50	skipped	-	runtime.rs	0
@@ -16221,7 +16222,7 @@ address	size	category	tier	module	score
 0x0065f1a0	37	obfuscated	-	client.rs	0
 0x0065f1c5	391	obfuscated	-	client.rs	0
 0x0065f39f	1	obfuscated	-	runtime.rs	0
-0x0065f3d0	50	skipped	-	runtime.rs	0
+0x0065f3d0	50	skipped	-	client.rs	0
 0x0065f413	11	skipped	-	runtime.rs	0
 0x0065f4f7	74	fragment	-	runtime.rs	0
 0x0065f53d	22	fragment	-	runtime.rs	0
@@ -16472,7 +16473,7 @@ address	size	category	tier	module	score
 0x0067c5a0	236	skipped	-	client.rs	0
 0x0067c740	90	skipped	-	runtime.rs	0
 0x0067c820	309	fragment	-	runtime.rs	0
-0x0067c9d0	301	skipped	-	runtime.rs	0
+0x0067c9d0	301	skipped	-	client.rs	0
 0x0067cced	314	fragment	-	runtime.rs	0
 0x0067d380	102	skipped	-	client.rs	0
 0x0067d5d0	96	skipped	-	runtime.rs	0

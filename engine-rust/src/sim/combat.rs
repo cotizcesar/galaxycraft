@@ -179,17 +179,10 @@ impl World {
         }
     }
 
-    pub(super) fn acquire_target(&self, i: usize) -> Option<u32> {
+    /// Effective target-acquisition radius in pixels (including range upgrades
+    /// and Carrier/Reaver 8-tile seek range).
+    pub(super) fn unit_acquisition_px(&self, i: usize, ty: &crate::data::UnitType) -> i32 {
         let u = &self.units[i];
-        // OpenBW `unit_can_attack_target`: an unburrowed Lurker has no
-        // weapon, so it picks no target (and walks to none).
-        if u.type_id == uid::LURKER && !u.status.burrowed {
-            return None;
-        }
-        let ty = self.data.unit(u.type_id);
-        if ty.is_building() && (!u.completed || !self.building_powered(i)) {
-            return None;
-        }
         let mut acq_range = self.data.target_acquisition_px(ty);
         if u.type_id == uid::HYDRALISK
             && self
@@ -211,6 +204,62 @@ impl World {
         if is_carrier_reaver_family(u.type_id) {
             acq_range = acq_range.max(8 * 32);
         }
+        acq_range
+    }
+
+    /// Whether an idle/guarding unit may keep pursuing its already-acquired
+    /// `target` while routing around obstacles (`order_idle` calls
+    /// `acquire_target` each tick and would otherwise drop the chase after a
+    /// short cliff detour past `target_acquisition_px`).
+    pub(super) fn can_pursue_idle_target(&self, i: usize, target: u32) -> bool {
+        let Some(tidx) = self.index_of(target) else {
+            return false;
+        };
+        let u = &self.units[i];
+        let other = &self.units[tidx];
+        if !other.alive
+            || !self.hostile(u.owner, other.owner)
+            || other.is_detached_addon()
+            || is_resource_type(other.type_id)
+            || other.type_id == uid::START_LOCATION
+            || is_door_type(other.type_id)
+            || (u.type_id == uid::LURKER && !u.status.burrowed)
+            || (is_ghost_type(u.type_id) && u.status.cloaked)
+            || !self.can_see_unit(u.owner, tidx)
+        {
+            return false;
+        }
+        let ty = self.data.unit(u.type_id);
+        let acq = self.unit_acquisition_px(i, ty);
+        if acq == 0 {
+            return false;
+        }
+        let max_range = if let Some((_, w)) = self.weapon_for(i, tidx) {
+            self.weapon_max_range_px(i, tidx, &w)
+        } else if is_carrier_reaver_family(u.type_id)
+            && u.hangar > 0
+            && !(matches!(u.type_id, uid::REAVER | 81) && self.is_air_unit(tidx))
+        {
+            acq
+        } else {
+            return false;
+        };
+        let leash = acq.max(max_range).max(ty.sight_range as i32 * 32) + 160;
+        self.units_distance_px(i, tidx) <= leash
+    }
+
+    pub(super) fn acquire_target(&self, i: usize) -> Option<u32> {
+        let u = &self.units[i];
+        // OpenBW `unit_can_attack_target`: an unburrowed Lurker has no
+        // weapon, so it picks no target (and walks to none).
+        if u.type_id == uid::LURKER && !u.status.burrowed {
+            return None;
+        }
+        let ty = self.data.unit(u.type_id);
+        if ty.is_building() && (!u.completed || !self.building_powered(i)) {
+            return None;
+        }
+        let acq_range = self.unit_acquisition_px(i, ty);
         if acq_range == 0 {
             return None;
         }

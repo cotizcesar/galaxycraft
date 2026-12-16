@@ -672,6 +672,13 @@ impl World {
         {
             return;
         }
+        if let Some(target) = self.units[i].target {
+            if self.can_pursue_idle_target(i, target) {
+                self.attack_target(i, target);
+                return;
+            }
+            self.units[i].target = None;
+        }
         if let Some(target) = self.acquire_target(i) {
             self.attack_target(i, target);
         }
@@ -688,5 +695,35 @@ impl World {
         for &id in unit_ids {
             let _ = self.issue(id, Order::AttackMove { pos });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::GameData;
+    use crate::map::Terrain;
+    use std::sync::Arc;
+
+    #[test]
+    fn idle_guard_keeps_pursuit_over_detour_and_drops_beyond_leash() {
+        let data = Arc::new(GameData::bundled().unwrap());
+        let mut w = World::new(data, Terrain::open(64, 64), 2);
+        let tank = w.spawn_px(0, uid::SIEGE_TANK, 1000, 1000).unwrap();
+        let target = w.spawn_px(1, uid::MARINE, 760, 1000).unwrap();
+        let tid = w.units[target].id;
+        assert_eq!(w.acquire_target(tank), Some(tid));
+        w.units[tank].target = Some(tid);
+
+        // Detour slightly outside 256 px target_acquisition_range stays within leash.
+        w.units[tank].x = 1080 * fp(1);
+        assert!(w.can_pursue_idle_target(tank, tid));
+        assert_eq!(w.acquire_target(tank), None);
+
+        // Beyond sight/acquisition + 160 px leash drops target on idle guard tick.
+        w.units[tank].x = 1400 * fp(1);
+        assert!(!w.can_pursue_idle_target(tank, tid));
+        w.order_idle(tank);
+        assert_eq!(w.units[tank].target, None);
     }
 }

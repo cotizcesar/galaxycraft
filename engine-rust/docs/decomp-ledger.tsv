@@ -2567,7 +2567,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x005acd96	FUN_005acd96	1	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02565_005acd96_FUN_005acd96.c	0		decompile_failed
 0x005ad007	FUN_005ad007	269	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02566_005ad007_FUN_005ad007.c	0		decompiled_uncited
 0x005ad114	FUN_005ad114	307	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02567_005ad114_FUN_005ad114.c	0		decompiled_uncited
-0x005ad256	FUN_005ad256	1541	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02568_005ad256_FUN_005ad256.c	0		decompile_failed
+0x005ad256	FUN_005ad256	1541	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02568_005ad256_FUN_005ad256.c	0		decompiled_uncited
 0x005ad558	FUN_005ad558	167	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02569_005ad558_FUN_005ad558.c	1	engine-rust/src/sim/translated/batches/a27.rs	translated
 0x005ad5ff	FUN_005ad5ff	163	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02570_005ad5ff_FUN_005ad5ff.c	1	engine-rust/src/sim/translated/batches/a27.rs	translated
 0x005ad6b0	FUN_005ad6b0	200	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02571_005ad6b0_FUN_005ad6b0.c	1	engine-rust/src/handlers.rs	translated

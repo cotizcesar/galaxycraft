@@ -49,13 +49,11 @@ on screen.
   `engine-rust/src/aiscript/attack_prep.rs`); only Desperate Alliance's
   first wave is matched to retail.
 - **The Trump Card's Control Tower** `(1376, 1056)` is hit from the east
-  at ~11 s in retail (player idle); in ours nothing hits it in the first
-  50 s.  P4's Siege Tank at `(1640, 1209)` acquires the Control Tower on
-  tick 1 (`dist = 305.1 px`), begins an A* detour north around the east
-  cliff (`-> (1660, 1189)`), and stalls there once that northeast step
-  pushes it outside its 256 px `target_acquisition_range` while still in
-  `Order::Idle`.  Needs a retail recording / order-transition check
-  before changing global `order_idle` chasing.
+  at ~11 s in retail (player idle); ours now hits it at tick 120 (5.0 s)
+  after fixing `order_idle` target persistence (`can_pursue_idle_target`)
+  so P4's Siege Tank at `(1640, 1209)` completes its A* detour around the
+  east cliff instead of stalling at `(1660, 1189)`.  The 5.0 s vs ~11 s
+  timing gap without enemy Bunker occupancy/retail replay remains open.
 - **Emperor's Fall (Birds of War)**: the retail recording's minimap shows
   red attack pings at the player's base at ~30 s and ~40 s (off screen,
   no loud audio); ours: Battlecruisers (trigger T10) hit a Missile Turret

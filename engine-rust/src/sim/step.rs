@@ -79,7 +79,7 @@ impl World {
         // The first check runs on the first tick (the order's timer starts
         // at 0), before the triggers: Backwater Station's "Glad to see you,
         // boys" (needs Raynor rescued) shows on the first game frame of the
-        // retail recording.  Then every 15 ticks.
+        // retail recording.  Then every 8 ticks (`RESCUE_INTERVAL`).
         if (self.tick - 1).is_multiple_of(RESCUE_INTERVAL) {
             self.update_rescues();
         }

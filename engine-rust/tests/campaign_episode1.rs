@@ -664,3 +664,32 @@ fn desperate_alliance_follows_the_retail_recording() {
         secs(won - pilot)
     );
 }
+
+#[test]
+fn the_trump_card_p4_tank_pursues_and_hits_control_tower() {
+    let Some(install) = RetailInstall::from_env() else {
+        eprintln!("skipping: set SC_INSTALL to a StarCraft installation");
+        return;
+    };
+    let (_, mut w, human) = mission(&install, 8);
+    let ct_id = w
+        .units
+        .iter()
+        .find(|u| u.type_id == 115 && u.owner == human as u8)
+        .expect("Control Tower")
+        .id;
+    let initial_hp = w.unit(ct_id).unwrap().hp;
+    let mut first_hit_tick = None;
+    for tick in 1..=24 * 25u64 {
+        w.step();
+        if w.unit(ct_id).unwrap().hp < initial_hp {
+            first_hit_tick = Some(tick);
+            break;
+        }
+    }
+    let tick = first_hit_tick.expect("P4 Siege Tank should round the cliff and hit Control Tower");
+    assert!(
+        tick <= 24 * 12,
+        "expected P4 Siege Tank hit on Control Tower within 12 s, got tick {tick}"
+    );
+}
