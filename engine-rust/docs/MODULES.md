@@ -18,8 +18,8 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `aiscript/defend.rs` | 100 | The campaign AI's defence response. |
 | `aiscript/melee.rs` | 284 | Retail skirmish computers: each runs its race's Brood War melee script |
 | `aiscript/requests.rs` | 282 | `build`, `upgrade` / `tech`, `defensebuild_*`: queued town requests. |
-| `aiscript/tests.rs` | 590 |  |
-| `aiscript.rs` | 2247 | `scripts\aiscript.bin` / `scripts\bwscript.bin` reader. |
+| `aiscript/tests.rs` | 591 |  |
+| `aiscript.rs` | 2248 | `scripts\aiscript.bin` / `scripts\bwscript.bin` reader. |
 | `audio.rs` | 3042 | Retail sound effects and a small software mixer. |
 | `bin/sc_animsheet.rs` | 126 | Dump frame contact sheets from Remastered HD animation containers. |
 | `bin/sc_assets.rs` | 561 | Verify and materialise the retail installation without redistributing it. |
@@ -43,7 +43,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `bin/sc_view/collections.rs` | 667 | `impl App`: collections (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/commands.rs` | 1325 | `impl App`: commands (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/cursor.rs` | 710 | The in-game pointer: retail cursor shapes and art (HD and SD), edge |
-| `bin/sc_view/draw_world.rs` | 1585 | `impl App`: draw world (moved out of `sc_view.rs` by scripts/split_impl.py). |
+| `bin/sc_view/draw_world.rs` | 1593 | `impl App`: draw world (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/fog_memory.rs` | 121 | Fog of war memory: enemy buildings the local player has scouted stay |
 | `bin/sc_view/game_dialog.rs` | 1091 | `impl App`: game dialog (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/game_input.rs` | 1181 | `impl App`: game input (moved out of `sc_view.rs` by scripts/split_impl.py). |
@@ -56,7 +56,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `bin/sc_view/lobby.rs` | 998 | `impl App`: lobby (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/menu_draw.rs` | 2129 | `impl App`: menu draw (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/menu_input.rs` | 1661 | `impl App`: menu input (moved out of `sc_view.rs` by scripts/split_impl.py). |
-| `bin/sc_view/minimap_cache.rs` | 260 | The HD minimap's terrain + fog layer, cached (`App::minimap_cache`). |
+| `bin/sc_view/minimap_cache.rs` | 269 | The HD minimap's terrain + fog layer, cached (`App::minimap_cache`). |
 | `bin/sc_view/mp.rs` | 3797 | Multiplayer front end, as the retail client shows it on the user's |
 | `bin/sc_view/net.rs` | 669 | `impl App`: net (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/options.rs` | 1443 | `impl App`: options (moved out of `sc_view.rs` by scripts/split_impl.py). |
@@ -75,7 +75,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `campaign.rs` | 652 | Retail campaign missions and the pre-mission briefing screens. |
 | `campaign_progress.rs` | 973 | Campaign selection logic of the retail episode screen (`glucmpgn` / |
 | `cinematic.rs` | 307 | Streaming playback of the retail WebM cinematics. |
-| `client/mod.rs` | 88 | Recovered client/UI translations that do not belong to the rules core. |
+| `client/mod.rs` | 90 | Recovered client/UI translations that do not belong to the rules core. |
 | `client/translated/a15.rs` | 252 |  |
 | `client/translated/a16.rs` | 694 |  |
 | `client/translated/a17.rs` | 413 |  |
@@ -127,7 +127,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `map.rs` | 1560 | `.scm`/`.scx` scenario (CHK) parsing and terrain walkability. |
 | `menu.rs` | 2776 | Retail menu flow: main menu, registry, episode/mission select, lobby, |
 | `menu_masks.rs` | 137 | Coverage masks measured from the four retail captures (alpha only). |
-| `multiplayer.rs` | 1484 | Multiplayer (LAN) front-end rules and the end-of-game score sheet, as the |
+| `multiplayer.rs` | 1485 | Multiplayer (LAN) front-end rules and the end-of-game score sheet, as the |
 | `net.rs` | 2315 | LAN lockstep networking (TCP first, UDP later behind the same API). |
 | `orders.rs` | 1526 | Explicit per-row `orders.dat` dispatch specification. |
 | `path/obstacles.rs` | 74 | Building and resource footprints that block ground paths, with a |
@@ -139,11 +139,11 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `render/grp_flat.rs` | 25 |  |
 | `render/view_scale_tests.rs` | 74 |  |
 | `render.rs` | 5509 | Software renderer for the reconstructed rules engine. |
-| `replay.rs` | 1440 | Deterministic command log: save games, replays and LAN sync share it. |
+| `replay.rs` | 1441 | Deterministic command log: save games, replays and LAN sync share it. |
 | `replay_tests.rs` | 181 |  |
 | `retail.rs` | 2632 | Read-only access to the retail StarCraft installation. |
 | `retail_replay.rs` | 662 | Reader for the retail StarCraft Remastered `.rep` container. |
-| `runtime/mod.rs` | 85 | Runtime/library translations recovered from the shipped image. |
+| `runtime/mod.rs` | 87 | Runtime/library translations recovered from the shipped image. |
 | `runtime/translated/a41.rs` | 811 |  |
 | `runtime/translated/a42.rs` | 564 |  |
 | `runtime/translated/a43.rs` | 1500 |  |
@@ -167,38 +167,38 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `runtime/translated/mod.rs` | 43 |  |
 | `scene.rs` | 165 | Reference scenes: the unit layout the retail screenshots show. |
 | `sfx.rs` | 281 | `arr\sfxdata.tbl` — the shipped sound-file name table. |
-| `sim/alliances.rs` | 83 | `impl World`: starting alliances of a use-map-settings scenario. |
+| `sim/alliances.rs` | 118 | `impl World`: starting alliances of a use-map-settings scenario. |
 | `sim/animation.rs` | 245 | `impl World`: animation (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/combat.rs` | 892 | `impl World`: combat (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/creep_power.rs` | 277 | `impl World`: creep power (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/damage.rs` | 941 | `impl World`: damage (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/lift.rs` | 224 | `impl World`: lifting and landing Terran buildings, and their add-ons |
-| `sim/mod.rs` | 2554 | Deterministic StarCraft rules simulation. |
-| `sim/movement.rs` | 761 | `impl World`: movement (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/damage.rs` | 953 | `impl World`: damage (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/lift.rs` | 283 | `impl World`: lifting and landing Terran buildings, and their add-ons |
+| `sim/mod.rs` | 2561 | Deterministic StarCraft rules simulation. |
+| `sim/movement.rs` | 827 | `impl World`: movement (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/nuke.rs` | 292 | `impl World`: nuke (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/orders.rs` | 691 | `impl World`: orders (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/production.rs` | 1433 | `impl World`: production (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/orders.rs` | 692 | `impl World`: orders (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/production.rs` | 1445 | `impl World`: production (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/projectiles.rs` | 414 | `impl World`: projectiles (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/protoss.rs` | 386 | `impl World`: Protoss-specific simulation rules (Psi field matrix, |
-| `sim/spawn.rs` | 905 | `impl World`: spawn (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/spawn.rs` | 917 | `impl World`: spawn (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/spells.rs` | 1412 | `impl World`: spells (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/step.rs` | 1068 | `impl World`: step (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/step.rs` | 1107 | `impl World`: step (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/tests/cloak.rs` | 41 | `units.dat` flags: permanent cloak (0x400000) and invincible types |
 | `sim/tests.rs` | 3736 |  |
 | `sim/translated/mod.rs` | 18 |  |
 | `sim/transport.rs` | 237 | `impl World`: transport (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/unit_queries.rs` | 593 | `impl World`: unit queries (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/unit_queries.rs` | 592 | `impl World`: unit queries (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/workers.rs` | 684 | `impl World`: workers (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/zerg.rs` | 168 | `impl World`: Zerg-specific production (Nydus exits and Larva spawning). |
 | `tables.rs` | 600 | Additional column-major tables recovered from the shipped CASC data. |
-| `team_colors.rs` | 87 | Retail team colours: the eight shades of each slot colour, read from |
+| `team_colors.rs` | 141 | Retail team colours: the eight shades of each slot colour, read from |
 | `tech.rs` | 300 | The hard-coded build/research tree. |
 | `text.rs` | 1231 | Remastered front-end text: the shipped TrueType faces. |
 | `transmission.rs` | 256 | Trigger text and map audio: what the player reads and hears when a |
 | `trigger/queries.rs` | 57 | Read-only queries on the trigger state: locations and which triggers |
-| `trigger.rs` | 4882 | CHK trigger parsing and a deterministic subset of the trigger VM. |
+| `trigger.rs` | 4885 | CHK trigger parsing and a deterministic subset of the trigger VM. |
 | `ui.rs` | 383 | Retail Remastered `.ui.json` dialog layouts. |
-| `ui_art.rs` | 1278 | Retail UI art bindings: console plates, command buttons, wireframes, |
+| `ui_art.rs` | 1297 | Retail UI art bindings: console plates, command buttons, wireframes, |
 | `unit_anim.rs` | 1439 | Render-side iscript animation: unit poses (walking, attacking), bullets in |
 | `unit_anim_spells.rs` | 81 | Protoss and Terran/Zerg spell-cue dispatch and status overlays for [`super::WorldAnimator`]. |
 | `unit_anim_tests.rs` | 71 |  |
@@ -211,6 +211,6 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | directory | files | lines |
 |---|---|---|
 | `ai_recovered/wNN/` | 5 | 2530 |
-| `client/wNN/` | 119 | 35134 |
-| `runtime/wNN/` | 537 | 77133 |
+| `client/wNN/` | 121 | 36276 |
+| `runtime/wNN/` | 541 | 79692 |
 | `sim/translated/wNN/` | 56 | 23867 |

@@ -1143,7 +1143,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00562faf	FUN_00562faf	2	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01141_00562faf_FUN_00562faf.c	0		decompiled_uncited
 0x00562fd0	FUN_00562fd0	87	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01142_00562fd0_FUN_00562fd0.c	1	engine-rust/src/client/w20/a01.rs	translated
 0x0056300c	FUN_0056300c	11	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01143_0056300c_FUN_0056300c.c	0		decompiled_uncited
-0x00563060	FUN_00563060	68	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01144_00563060_FUN_00563060.c	0		decompiled_uncited
+0x00563060	FUN_00563060	68	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01144_00563060_FUN_00563060.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x00563340	FUN_00563340	9	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01145_00563340_FUN_00563340.c	0		decompiled_uncited
 0x00563350	FUN_00563350	52	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01146_00563350_FUN_00563350.c	0		decompiled_uncited
 0x00563426	FUN_00563426	78	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01147_00563426_FUN_00563426.c	0		decompiled_uncited
@@ -1578,7 +1578,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x005747e0	FUN_005747e0	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01576_005747e0_FUN_005747e0.c	1	engine-rust/src/sim/translated/w17/a05.rs	translated
 0x00574845	FUN_00574845	64	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01577_00574845_FUN_00574845.c	0		decompiled_uncited
 0x00574890	FUN_00574890	48	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01578_00574890_FUN_00574890.c	1	engine-rust/docs/IMPLEMENTATION-PHASES.md	translated
-0x005748c0	FUN_005748c0	14	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01579_005748c0_FUN_005748c0.c	0		decompiled_uncited
+0x005748c0	FUN_005748c0	14	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01579_005748c0_FUN_005748c0.c	1	engine-rust/src/runtime/w36/a03.rs	translated
 0x005748d0	FUN_005748d0	28	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01580_005748d0_FUN_005748d0.c	1	engine-rust/src/runtime/w21/a07.rs	translated
 0x005748f0	FUN_005748f0	137	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01581_005748f0_FUN_005748f0.c	1	engine-rust/src/sim/translated/w16/a04.rs	translated
 0x00574980	FUN_00574980	34	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01582_00574980_FUN_00574980.c	1	engine-rust/src/runtime/w21/a07.rs	translated
@@ -1633,7 +1633,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00577950	FUN_00577950	97	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01631_00577950_FUN_00577950.c	1	engine-rust/src/runtime/w35/a02.rs	translated
 0x00577a83	FUN_00577a83	45	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01632_00577a83_FUN_00577a83.c	0		decompiled_uncited
 0x00577ab1	FUN_00577ab1	56	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01633_00577ab1_FUN_00577ab1.c	0		decompiled_uncited
-0x00577af0	FUN_00577af0	83	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01634_00577af0_FUN_00577af0.c	0		decompiled_uncited
+0x00577af0	FUN_00577af0	83	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01634_00577af0_FUN_00577af0.c	1	engine-rust/src/runtime/w36/a03.rs	translated
 0x00577b50	FUN_00577b50	67	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01635_00577b50_FUN_00577b50.c	0		decompiled_uncited
 0x00577c00	FUN_00577c00	61	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01636_00577c00_FUN_00577c00.c	0		decompiled_uncited
 0x00577c3d	FUN_00577c3d	42	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01637_00577c3d_FUN_00577c3d.c	0		decompiled_uncited
@@ -1725,7 +1725,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x0057c570	FUN_0057c570	53	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01723_0057c570_FUN_0057c570.c	1	engine-rust/src/client/w21/a01.rs	translated
 0x0057c5b0	FUN_0057c5b0	53	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01724_0057c5b0_FUN_0057c5b0.c	0		decompiled_uncited
 0x0057c9a5	FUN_0057c9a5	64	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01725_0057c9a5_FUN_0057c9a5.c	0		decompiled_uncited
-0x0057ca80	FUN_0057ca80	12	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01726_0057ca80_FUN_0057ca80.c	0		decompiled_uncited
+0x0057ca80	FUN_0057ca80	12	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01726_0057ca80_FUN_0057ca80.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x0057cc60	FUN_0057cc60	26	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01727_0057cc60_FUN_0057cc60.c	1	engine-rust/src/sim/translated/w15/a04.rs	translated
 0x0057cc80	FUN_0057cc80	20	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01728_0057cc80_FUN_0057cc80.c	1	engine-rust/src/runtime/w21/a09.rs	translated
 0x0057ccd0	FUN_0057ccd0	69	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01729_0057ccd0_FUN_0057ccd0.c	1	engine-rust/src/sim/translated/w15/a04.rs	translated
@@ -1759,7 +1759,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x0057e0e6	FUN_0057e0e6	507	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01757_0057e0e6_FUN_0057e0e6.c	0		decompiled_uncited
 0x0057e2f0	FUN_0057e2f0	8	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01758_0057e2f0_FUN_0057e2f0.c	0		decompiled_uncited
 0x0057e2f8	FUN_0057e2f8	36	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01759_0057e2f8_FUN_0057e2f8.c	0		decompiled_uncited
-0x0057e330	FUN_0057e330	289	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01760_0057e330_FUN_0057e330.c	0		decompiled_uncited
+0x0057e330	FUN_0057e330	289	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01760_0057e330_FUN_0057e330.c	1	engine-rust/src/runtime/w36/a03.rs	translated
 0x0057e41f	FUN_0057e41f	1	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01761_0057e41f_FUN_0057e41f.c	0		decompiled_uncited
 0x0057e700	FUN_0057e700	37	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01762_0057e700_FUN_0057e700.c	1	engine-rust/src/sim/translated/w17/a05.rs	translated
 0x0057e733	FUN_0057e733	8	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01763_0057e733_FUN_0057e733.c	0		decompiled_uncited
@@ -1848,7 +1848,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00587e2b	FUN_00587e2b	100	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01846_00587e2b_FUN_00587e2b.c	0		decompiled_uncited
 0x00587e8c	FUN_00587e8c	13	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01847_00587e8c_FUN_00587e8c.c	0		decompiled_uncited
 0x00587eb0	FUN_00587eb0	37	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01848_00587eb0_FUN_00587eb0.c	1	engine-rust/src/sim/translated/w16/a05.rs	translated
-0x00587ee0	FUN_00587ee0	48	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01849_00587ee0_FUN_00587ee0.c	0		decompiled_uncited
+0x00587ee0	FUN_00587ee0	48	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01849_00587ee0_FUN_00587ee0.c	1	engine-rust/src/runtime/w36/a03.rs	translated
 0x00587f10	FUN_00587f10	49	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01850_00587f10_FUN_00587f10.c	1	engine-rust/src/runtime/w21/a09.rs	translated
 0x00587f50	FUN_00587f50	58	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01851_00587f50_FUN_00587f50.c	1	engine-rust/src/runtime/w21/a09.rs	translated
 0x00587fa0	FUN_00587fa0	44	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/01852_00587fa0_FUN_00587fa0.c	1	engine-rust/src/handlers.rs	translated
@@ -2028,7 +2028,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x0058e1c0	FUN_0058e1c0	69	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02026_0058e1c0_FUN_0058e1c0.c	1	engine-rust/src/sim/translated/w15/a05.rs	translated
 0x0058e205	FUN_0058e205	6	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02027_0058e205_FUN_0058e205.c	0		decompiled_uncited
 0x0058e220	FUN_0058e220	64	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02028_0058e220_FUN_0058e220.c	1	engine-rust/src/runtime/w21/a11.rs	translated
-0x0058e260	FUN_0058e260	274	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02029_0058e260_FUN_0058e260.c	0		decompiled_uncited
+0x0058e260	FUN_0058e260	274	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02029_0058e260_FUN_0058e260.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x0058e964	FUN_0058e964	63	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02030_0058e964_FUN_0058e964.c	0		decompile_failed
 0x0058eda8	FUN_0058eda8	358	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02031_0058eda8_FUN_0058eda8.c	0		decompiled_uncited
 0x0058ef1b	FUN_0058ef1b	4	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02032_0058ef1b_FUN_0058ef1b.c	0		decompiled_uncited
@@ -5255,7 +5255,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x0061fdf0	FUN_0061fdf0	28	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05253_0061fdf0_FUN_0061fdf0.c	1	engine-rust/src/client/translated/a70.rs	translated
 0x0061fe10	FUN_0061fe10	28	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05254_0061fe10_FUN_0061fe10.c	1	engine-rust/src/client/translated/a70.rs	translated
 0x0061fe30	FUN_0061fe30	26	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05255_0061fe30_FUN_0061fe30.c	1	engine-rust/src/client/translated/a70.rs	translated
-0x0061fe50	FUN_0061fe50	75	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05256_0061fe50_FUN_0061fe50.c	0		decompiled_uncited
+0x0061fe50	FUN_0061fe50	75	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05256_0061fe50_FUN_0061fe50.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x0061fea0	FUN_0061fea0	78	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05257_0061fea0_FUN_0061fea0.c	0		decompiled_uncited
 0x00620890	FUN_00620890	81	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05258_00620890_FUN_00620890.c	1	engine-rust/src/client/translated/a71.rs	translated
 0x006208f0	FUN_006208f0	6	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05259_006208f0_FUN_006208f0.c	1	engine-rust/src/client/translated/a71.rs	translated
@@ -6256,7 +6256,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00649370	FUN_00649370	16	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06254_00649370_FUN_00649370.c	0		decompiled_uncited
 0x00649380	FUN_00649380	146	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06255_00649380_FUN_00649380.c	0		decompiled_uncited
 0x00649580	FUN_00649580	89	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06256_00649580_FUN_00649580.c	1	engine-rust/src/client/w11/a01.rs	translated
-0x006495e0	FUN_006495e0	963	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06257_006495e0_FUN_006495e0.c	0		decompiled_uncited
+0x006495e0	FUN_006495e0	963	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06257_006495e0_FUN_006495e0.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x00649850	FUN_00649850	291	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06258_00649850_FUN_00649850.c	0		decompiled_uncited
 0x00649980	FUN_00649980	39	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06259_00649980_FUN_00649980.c	1	engine-rust/src/client/w11/a01.rs	translated
 0x006499b0	FUN_006499b0	708	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06260_006499b0_FUN_006499b0.c	0		decompiled_uncited
@@ -6270,7 +6270,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00649ff0	FUN_00649ff0	6	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06268_00649ff0_FUN_00649ff0.c	1	engine-rust/src/client/w11/a01.rs	translated
 0x0064a000	FUN_0064a000	6	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06269_0064a000_FUN_0064a000.c	1	engine-rust/src/client/w11/a02.rs	translated
 0x0064a010	FUN_0064a010	6	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06270_0064a010_FUN_0064a010.c	1	engine-rust/src/client/w11/a02.rs	translated
-0x0064a020	FUN_0064a020	35	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06271_0064a020_FUN_0064a020.c	0		decompiled_uncited
+0x0064a020	FUN_0064a020	35	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06271_0064a020_FUN_0064a020.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x0064a1a1	FUN_0064a1a1	411	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06272_0064a1a1_FUN_0064a1a1.c	0		decompiled_uncited
 0x0064a360	FUN_0064a360	1160	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06273_0064a360_FUN_0064a360.c	0		decompiled_uncited
 0x0064a48d	FUN_0064a48d	124	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06274_0064a48d_FUN_0064a48d.c	0		decompiled_uncited
@@ -11826,13 +11826,13 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x007a3df3	FUN_007a3df3	326	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11824_007a3df3_FUN_007a3df3.c	0		decompiled_uncited
 0x007a3f50	FUN_007a3f50	356	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11825_007a3f50_FUN_007a3f50.c	0		decompiled_uncited
 0x007a40c0	FUN_007a40c0	319	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11826_007a40c0_FUN_007a40c0.c	0		decompiled_uncited
-0x007a4200	FUN_007a4200	360	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11827_007a4200_FUN_007a4200.c	0		decompiled_uncited
+0x007a4200	FUN_007a4200	360	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11827_007a4200_FUN_007a4200.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x007a4451	FUN_007a4451	8	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11828_007a4451_FUN_007a4451.c	0		decompiled_uncited
 0x007a44e0	FUN_007a44e0	222	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11829_007a44e0_FUN_007a44e0.c	0		decompiled_uncited
 0x007a4620	FUN_007a4620	360	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11830_007a4620_FUN_007a4620.c	0		decompiled_uncited
 0x007a4790	FUN_007a4790	358	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11831_007a4790_FUN_007a4790.c	1	engine-rust/src/client/w35/a01.rs	translated
-0x007a4a70	FUN_007a4a70	319	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11832_007a4a70_FUN_007a4a70.c	0		decompiled_uncited
-0x007a4bb0	FUN_007a4bb0	358	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11833_007a4bb0_FUN_007a4bb0.c	0		decompiled_uncited
+0x007a4a70	FUN_007a4a70	319	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11832_007a4a70_FUN_007a4a70.c	1	engine-rust/src/client/w36/a01.rs	translated
+0x007a4bb0	FUN_007a4bb0	358	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11833_007a4bb0_FUN_007a4bb0.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x007a4d20	FUN_007a4d20	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11834_007a4d20_FUN_007a4d20.c	0		decompiled_uncited
 0x007a4da0	FUN_007a4da0	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11835_007a4da0_FUN_007a4da0.c	0		decompiled_uncited
 0x007a4e20	FUN_007a4e20	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11836_007a4e20_FUN_007a4e20.c	0		decompiled_uncited
@@ -11840,14 +11840,14 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x007a4fa0	FUN_007a4fa0	119	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11838_007a4fa0_FUN_007a4fa0.c	0		decompiled_uncited
 0x007a5020	FUN_007a5020	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11839_007a5020_FUN_007a5020.c	0		decompiled_uncited
 0x007a50a0	FUN_007a50a0	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11840_007a50a0_FUN_007a50a0.c	0		decompiled_uncited
-0x007a51a0	FUN_007a51a0	119	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11841_007a51a0_FUN_007a51a0.c	0		decompiled_uncited
+0x007a51a0	FUN_007a51a0	119	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11841_007a51a0_FUN_007a51a0.c	1	engine-rust/src/client/w36/a01.rs	translated
 0x007a5220	FUN_007a5220	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11842_007a5220_FUN_007a5220.c	0		decompiled_uncited
 0x007a52a0	FUN_007a52a0	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11843_007a52a0_FUN_007a52a0.c	0		decompiled_uncited
 0x007a5320	FUN_007a5320	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11844_007a5320_FUN_007a5320.c	1	engine-rust/src/client/w33/a01.rs	translated
 0x007a53a0	FUN_007a53a0	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11845_007a53a0_FUN_007a53a0.c	0		decompiled_uncited
 0x007a55a9	FUN_007a55a9	367	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11846_007a55a9_FUN_007a55a9.c	0		decompiled_uncited
 0x007a5740	FUN_007a5740	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11847_007a5740_FUN_007a5740.c	0		decompiled_uncited
-0x007a5ad0	FUN_007a5ad0	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11848_007a5ad0_FUN_007a5ad0.c	0		decompiled_uncited
+0x007a5ad0	FUN_007a5ad0	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11848_007a5ad0_FUN_007a5ad0.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x007a5e0a	FUN_007a5e0a	43	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11849_007a5e0a_FUN_007a5e0a.c	0		decompiled_uncited
 0x007a5e35	FUN_007a5e35	2	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11850_007a5e35_FUN_007a5e35.c	0		decompiled_uncited
 0x007a5e60	FUN_007a5e60	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11851_007a5e60_FUN_007a5e60.c	1	engine-rust/src/client/w35/a01.rs	translated
@@ -22107,13 +22107,13 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x0095d2a0	FUN_0095d2a0	133	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22105_0095d2a0_FUN_0095d2a0.c	0		decompiled_uncited
 0x0095d330	FUN_0095d330	168	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22106_0095d330_FUN_0095d330.c	0		decompiled_uncited
 0x0095d3e0	FUN_0095d3e0	2496	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22107_0095d3e0_FUN_0095d3e0.c	0		decompiled_uncited
-0x0095ddd0	FUN_0095ddd0	29	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22108_0095ddd0_FUN_0095ddd0.c	0		decompiled_uncited
+0x0095ddd0	FUN_0095ddd0	29	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22108_0095ddd0_FUN_0095ddd0.c	1	engine-rust/src/client/w36/a02.rs	translated
 0x0095ddf0	FUN_0095ddf0	61	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22109_0095ddf0_FUN_0095ddf0.c	0		decompiled_uncited
 0x0095de30	FUN_0095de30	25	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22110_0095de30_FUN_0095de30.c	0		decompiled_uncited
-0x0095de50	FUN_0095de50	30	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22111_0095de50_FUN_0095de50.c	0		decompiled_uncited
-0x0095de70	FUN_0095de70	33	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22112_0095de70_FUN_0095de70.c	0		decompiled_uncited
-0x0095dea0	FUN_0095dea0	209	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22113_0095dea0_FUN_0095dea0.c	0		decompiled_uncited
-0x0095df80	FUN_0095df80	213	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22114_0095df80_FUN_0095df80.c	0		decompiled_uncited
+0x0095de50	FUN_0095de50	30	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22111_0095de50_FUN_0095de50.c	1	engine-rust/src/client/w36/a02.rs	translated
+0x0095de70	FUN_0095de70	33	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22112_0095de70_FUN_0095de70.c	1	engine-rust/src/client/w36/a02.rs	translated
+0x0095dea0	FUN_0095dea0	209	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22113_0095dea0_FUN_0095dea0.c	1	engine-rust/src/client/w36/a02.rs	translated
+0x0095df80	FUN_0095df80	213	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22114_0095df80_FUN_0095df80.c	1	engine-rust/src/client/w36/a02.rs	translated
 0x0095e060	FUN_0095e060	367	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22115_0095e060_FUN_0095e060.c	0		decompiled_uncited
 0x0095e1d0	FUN_0095e1d0	376	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22116_0095e1d0_FUN_0095e1d0.c	0		decompiled_uncited
 0x0095e350	FUN_0095e350	210	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22117_0095e350_FUN_0095e350.c	0		decompiled_uncited
@@ -22122,10 +22122,10 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x0095e860	FUN_0095e860	145	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22120_0095e860_FUN_0095e860.c	0		decompiled_uncited
 0x0095e900	FUN_0095e900	233	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22121_0095e900_FUN_0095e900.c	0		decompiled_uncited
 0x0095e9f0	FUN_0095e9f0	385	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22122_0095e9f0_FUN_0095e9f0.c	0		decompiled_uncited
-0x0095eb80	FUN_0095eb80	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22123_0095eb80_FUN_0095eb80.c	0		decompiled_uncited
-0x0095ebe0	FUN_0095ebe0	154	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22124_0095ebe0_FUN_0095ebe0.c	0		decompiled_uncited
-0x0095ec80	FUN_0095ec80	340	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22125_0095ec80_FUN_0095ec80.c	0		decompiled_uncited
-0x0095ede0	FUN_0095ede0	130	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22126_0095ede0_FUN_0095ede0.c	0		decompiled_uncited
+0x0095eb80	FUN_0095eb80	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22123_0095eb80_FUN_0095eb80.c	1	engine-rust/src/client/w36/a02.rs	translated
+0x0095ebe0	FUN_0095ebe0	154	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22124_0095ebe0_FUN_0095ebe0.c	1	engine-rust/src/client/w36/a02.rs	translated
+0x0095ec80	FUN_0095ec80	340	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22125_0095ec80_FUN_0095ec80.c	1	engine-rust/src/client/w36/a02.rs	translated
+0x0095ede0	FUN_0095ede0	130	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22126_0095ede0_FUN_0095ede0.c	1	engine-rust/src/client/w36/a02.rs	translated
 0x0095ee70	FUN_0095ee70	730	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22127_0095ee70_FUN_0095ee70.c	0		decompiled_uncited
 0x0095f150	FUN_0095f150	648	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22128_0095f150_FUN_0095f150.c	0		decompiled_uncited
 0x00960190	FUN_00960190	639	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/22129_00960190_FUN_00960190.c	0		decompiled_uncited
@@ -23024,7 +23024,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x009a1e10	FUN_009a1e10	131	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23022_009a1e10_FUN_009a1e10.c	0		decompiled_uncited
 0x009a1eb0	FUN_009a1eb0	79	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23023_009a1eb0_FUN_009a1eb0.c	0		decompiled_uncited
 0x009a1f00	FUN_009a1f00	113	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23024_009a1f00_FUN_009a1f00.c	0		decompiled_uncited
-0x009a1f80	FUN_009a1f80	125	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23025_009a1f80_FUN_009a1f80.c	0		decompiled_uncited
+0x009a1f80	FUN_009a1f80	125	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23025_009a1f80_FUN_009a1f80.c	1	engine-rust/src/runtime/w36/a03.rs	translated
 0x009a2000	FUN_009a2000	127	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23026_009a2000_FUN_009a2000.c	0		decompiled_uncited
 0x009a2080	FUN_009a2080	345	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23027_009a2080_FUN_009a2080.c	0		decompiled_uncited
 0x009a2210	FUN_009a2210	143	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23028_009a2210_FUN_009a2210.c	0		decompiled_uncited
@@ -23901,10 +23901,10 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x009f8bb0	FUN_009f8bb0	97	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23899_009f8bb0_FUN_009f8bb0.c	1	engine-rust/src/runtime/w28/a02.rs	translated
 0x009f9180	FUN_009f9180	21	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23900_009f9180_FUN_009f9180.c	0		decompiled_uncited
 0x009f92b0	FUN_009f92b0	72	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23901_009f92b0_FUN_009f92b0.c	0		decompiled_uncited
-0x009f9300	FUN_009f9300	396	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23902_009f9300_FUN_009f9300.c	0		decompiled_uncited
+0x009f9300	FUN_009f9300	396	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23902_009f9300_FUN_009f9300.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x009f9490	FUN_009f9490	46	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23903_009f9490_FUN_009f9490.c	0		decompiled_uncited
 0x009f94c0	FUN_009f94c0	212	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23904_009f94c0_FUN_009f94c0.c	0		decompiled_uncited
-0x009f96a0	FUN_009f96a0	625	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23905_009f96a0_FUN_009f96a0.c	0		decompiled_uncited
+0x009f96a0	FUN_009f96a0	625	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23905_009f96a0_FUN_009f96a0.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x009f9eb0	FUN_009f9eb0	781	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23906_009f9eb0_FUN_009f9eb0.c	0		decompiled_uncited
 0x009fa1c0	FUN_009fa1c0	27	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23907_009fa1c0_FUN_009fa1c0.c	1	engine-rust/src/runtime/w28/a03.rs	translated
 0x009faae0	FUN_009faae0	38	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/23908_009faae0_FUN_009faae0.c	0		decompiled_uncited
@@ -25328,7 +25328,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00ac045e	FUN_00ac045e	75	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25326_00ac045e_FUN_00ac045e.c	0		decompiled_uncited
 0x00ac04b0	FUN_00ac04b0	46	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25327_00ac04b0_FUN_00ac04b0.c	1	engine-rust/src/runtime/w29/a06.rs	translated
 0x00ac04e0	FUN_00ac04e0	112	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25328_00ac04e0_FUN_00ac04e0.c	1	engine-rust/src/runtime/w34/a44.rs	translated
-0x00ac0550	FUN_00ac0550	105	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25329_00ac0550_FUN_00ac0550.c	0		decompiled_uncited
+0x00ac0550	FUN_00ac0550	105	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25329_00ac0550_FUN_00ac0550.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x00ac05c0	FUN_00ac05c0	11	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25330_00ac05c0_FUN_00ac05c0.c	0		decompiled_uncited
 0x00ac05d0	FUN_00ac05d0	33	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25331_00ac05d0_FUN_00ac05d0.c	1	engine-rust/src/runtime/w32/a93.rs	translated
 0x00ac0600	FUN_00ac0600	3	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25332_00ac0600_FUN_00ac0600.c	0		decompiled_uncited
@@ -25769,7 +25769,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00acdb73	FUN_00acdb73	7	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25767_00acdb73_FUN_00acdb73.c	0		decompiled_uncited
 0x00acdb80	FUN_00acdb80	13	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25768_00acdb80_FUN_00acdb80.c	0		decompiled_uncited
 0x00acdb90	FUN_00acdb90	28	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25769_00acdb90_FUN_00acdb90.c	0		decompiled_uncited
-0x00acdbc0	FUN_00acdbc0	56	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25770_00acdbc0_FUN_00acdbc0.c	0		decompiled_uncited
+0x00acdbc0	FUN_00acdbc0	56	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25770_00acdbc0_FUN_00acdbc0.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x00acdc23	FUN_00acdc23	121	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25771_00acdc23_FUN_00acdc23.c	0		decompiled_uncited
 0x00acdcd8	FUN_00acdcd8	34	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25772_00acdcd8_FUN_00acdcd8.c	0		decompiled_uncited
 0x00acdd02	FUN_00acdd02	161	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/25773_00acdd02_FUN_00acdd02.c	0		decompiled_uncited
@@ -26212,7 +26212,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00ae9960	FUN_00ae9960	228	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26210_00ae9960_FUN_00ae9960.c	0		decompiled_uncited
 0x00ae9b10	FUN_00ae9b10	165	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26211_00ae9b10_FUN_00ae9b10.c	0		decompiled_uncited
 0x00ae9cd0	FUN_00ae9cd0	37	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26212_00ae9cd0_FUN_00ae9cd0.c	0		decompiled_uncited
-0x00ae9d00	FUN_00ae9d00	164	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26213_00ae9d00_FUN_00ae9d00.c	0		decompiled_uncited
+0x00ae9d00	FUN_00ae9d00	164	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26213_00ae9d00_FUN_00ae9d00.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x00ae9db0	FUN_00ae9db0	264	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26214_00ae9db0_FUN_00ae9db0.c	0		decompiled_uncited
 0x00ae9f10	FUN_00ae9f10	37	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26215_00ae9f10_FUN_00ae9f10.c	1	engine-rust/src/runtime/w32/a99.rs	translated
 0x00ae9f40	FUN_00ae9f40	60	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26216_00ae9f40_FUN_00ae9f40.c	1	engine-rust/src/runtime/w32/a100.rs	translated
@@ -26568,7 +26568,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00b0b680	FUN_00b0b680	85	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26566_00b0b680_FUN_00b0b680.c	0		decompiled_uncited
 0x00b0b6e0	FUN_00b0b6e0	356	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26567_00b0b6e0_FUN_00b0b6e0.c	0		decompiled_uncited
 0x00b0b850	FUN_00b0b850	158	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26568_00b0b850_FUN_00b0b850.c	0		decompiled_uncited
-0x00b0b8f0	FUN_00b0b8f0	461	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26569_00b0b8f0_FUN_00b0b8f0.c	0		decompiled_uncited
+0x00b0b8f0	FUN_00b0b8f0	461	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26569_00b0b8f0_FUN_00b0b8f0.c	1	engine-rust/src/runtime/w36/a04.rs	translated
 0x00b0bac0	FUN_00b0bac0	156	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26570_00b0bac0_FUN_00b0bac0.c	0		decompiled_uncited
 0x00b0bb60	FUN_00b0bb60	122	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26571_00b0bb60_FUN_00b0bb60.c	1	engine-rust/src/runtime/w34/a44.rs	translated
 0x00b0bbe0	FUN_00b0bbe0	102	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/26572_00b0bbe0_FUN_00b0bbe0.c	0		decompiled_uncited
@@ -28238,11 +28238,11 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00b9bd30	FUN_00b9bd30	30	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28236_00b9bd30_FUN_00b9bd30.c	0		decompiled_uncited
 0x00b9bd50	FUN_00b9bd50	14	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28237_00b9bd50_FUN_00b9bd50.c	0		decompiled_uncited
 0x00b9bd60	FUN_00b9bd60	92	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28238_00b9bd60_FUN_00b9bd60.c	0		decompiled_uncited
-0x00b9bdc0	FUN_00b9bdc0	11	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28239_00b9bdc0_FUN_00b9bdc0.c	0		decompiled_uncited
+0x00b9bdc0	FUN_00b9bdc0	11	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28239_00b9bdc0_FUN_00b9bdc0.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00b9be30	FUN_00b9be30	92	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28240_00b9be30_FUN_00b9be30.c	0		decompiled_uncited
 0x00b9be90	FUN_00b9be90	57	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28241_00b9be90_FUN_00b9be90.c	0		decompiled_uncited
 0x00b9bed0	FUN_00b9bed0	147	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28242_00b9bed0_FUN_00b9bed0.c	1	engine-rust/src/runtime/w35/a05.rs	translated
-0x00b9bf70	FUN_00b9bf70	239	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28243_00b9bf70_FUN_00b9bf70.c	0		decompiled_uncited
+0x00b9bf70	FUN_00b9bf70	239	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28243_00b9bf70_FUN_00b9bf70.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00b9c0c0	FUN_00b9c0c0	43	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28244_00b9c0c0_FUN_00b9c0c0.c	0		decompiled_uncited
 0x00b9c0f0	FUN_00b9c0f0	34	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28245_00b9c0f0_FUN_00b9c0f0.c	0		decompiled_uncited
 0x00b9c120	FUN_00b9c120	34	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/28246_00b9c120_FUN_00b9c120.c	0		decompiled_uncited
@@ -37764,7 +37764,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00c12d10	FUN_00c12d10	36	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37762_00c12d10_FUN_00c12d10.c	1	engine-rust/src/runtime/w32/a111.rs	translated
 0x00c12dc0	FUN_00c12dc0	36	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37763_00c12dc0_FUN_00c12dc0.c	1	engine-rust/src/runtime/w32/a111.rs	translated
 0x00c12e70	FUN_00c12e70	38	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37764_00c12e70_FUN_00c12e70.c	0		decompiled_uncited
-0x00c12ea0	FUN_00c12ea0	16	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37765_00c12ea0_FUN_00c12ea0.c	0		decompiled_uncited
+0x00c12ea0	FUN_00c12ea0	16	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37765_00c12ea0_FUN_00c12ea0.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00c12eb0	FUN_00c12eb0	16	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37766_00c12eb0_FUN_00c12eb0.c	1	engine-rust/src/runtime/w32/a112.rs	translated
 0x00c12ec0	FUN_00c12ec0	54	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37767_00c12ec0_FUN_00c12ec0.c	1	engine-rust/src/runtime/w34/a47.rs	translated
 0x00c12fd0	FUN_00c12fd0	56	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/37768_00c12fd0_FUN_00c12fd0.c	1	engine-rust/src/runtime/w34/a47.rs	translated
@@ -39056,7 +39056,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00c67ea0	FUN_00c67ea0	71	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39054_00c67ea0_FUN_00c67ea0.c	0		decompiled_uncited
 0x00c67ef0	FUN_00c67ef0	245	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39055_00c67ef0_FUN_00c67ef0.c	0		decompiled_uncited
 0x00c67ff0	FUN_00c67ff0	316	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39056_00c67ff0_FUN_00c67ff0.c	0		decompiled_uncited
-0x00c68130	FUN_00c68130	238	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39057_00c68130_FUN_00c68130.c	0		decompiled_uncited
+0x00c68130	FUN_00c68130	238	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39057_00c68130_FUN_00c68130.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00c68220	FUN_00c68220	82	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39058_00c68220_FUN_00c68220.c	0		decompiled_uncited
 0x00c68280	FUN_00c68280	10	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39059_00c68280_FUN_00c68280.c	0		decompiled_uncited
 0x00c68290	FUN_00c68290	66	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39060_00c68290_FUN_00c68290.c	0		decompiled_uncited
@@ -39276,7 +39276,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00c784f0	FUN_00c784f0	1129	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39274_00c784f0_FUN_00c784f0.c	0		decompiled_uncited
 0x00c78970	FUN_00c78970	1094	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39275_00c78970_FUN_00c78970.c	0		decompiled_uncited
 0x00c78dc0	FUN_00c78dc0	251	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39276_00c78dc0_FUN_00c78dc0.c	0		decompiled_uncited
-0x00c78f70	FUN_00c78f70	251	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39277_00c78f70_FUN_00c78f70.c	0		decompiled_uncited
+0x00c78f70	FUN_00c78f70	251	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39277_00c78f70_FUN_00c78f70.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00c79070	FUN_00c79070	120	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39278_00c79070_FUN_00c79070.c	0		decompiled_uncited
 0x00c790f0	FUN_00c790f0	472	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39279_00c790f0_FUN_00c790f0.c	0		decompiled_uncited
 0x00c792d0	FUN_00c792d0	397	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39280_00c792d0_FUN_00c792d0.c	1	engine-rust/src/runtime/w35/a05.rs	translated
@@ -39288,7 +39288,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00c79770	FUN_00c79770	390	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39286_00c79770_FUN_00c79770.c	0		decompiled_uncited
 0x00c79900	FUN_00c79900	21	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39287_00c79900_FUN_00c79900.c	0		decompiled_uncited
 0x00c79ad0	FUN_00c79ad0	59	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39288_00c79ad0_FUN_00c79ad0.c	0		decompiled_uncited
-0x00c79b10	FUN_00c79b10	1335	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39289_00c79b10_FUN_00c79b10.c	0		decompiled_uncited
+0x00c79b10	FUN_00c79b10	1335	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39289_00c79b10_FUN_00c79b10.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00c7a050	FUN_00c7a050	1739	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39290_00c7a050_FUN_00c7a050.c	0		decompiled_uncited
 0x00c7a990	FUN_00c7a990	118	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39291_00c7a990_FUN_00c7a990.c	0		decompiled_uncited
 0x00c7c550	FUN_00c7c550	959	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39292_00c7c550_FUN_00c7c550.c	0		decompiled_uncited
@@ -39787,7 +39787,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00c9301e	FUN_00c9301e	14	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39785_00c9301e_FUN_00c9301e.c	0		decompiled_uncited
 0x00c9302c	FUN_00c9302c	54	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39786_00c9302c_FUN_00c9302c.c	0		decompiled_uncited
 0x00c9307a	FUN_00c9307a	290	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39787_00c9307a_FUN_00c9307a.c	1	engine-rust/src/client/w15/a03.rs	translated
-0x00c9319c	FUN_00c9319c	432	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39788_00c9319c_FUN_00c9319c.c	0		decompiled_uncited
+0x00c9319c	FUN_00c9319c	432	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39788_00c9319c_FUN_00c9319c.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00c9334c	FUN_00c9334c	33	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39789_00c9334c_FUN_00c9334c.c	1	engine-rust/src/trigger.rs	translated
 0x00c9336d	FUN_00c9336d	18	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39790_00c9336d_FUN_00c9336d.c	1	engine-rust/src/trigger.rs	translated
 0x00c9337f	FUN_00c9337f	327	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39791_00c9337f_FUN_00c9337f.c	0		decompiled_uncited
@@ -39914,7 +39914,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00c98cb6	FUN_00c98cb6	127	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39912_00c98cb6_FUN_00c98cb6.c	1	engine-rust/src/runtime/w31/a128.rs	translated
 0x00c98d35	FUN_00c98d35	128	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39913_00c98d35_FUN_00c98d35.c	1	engine-rust/src/runtime/w31/a128.rs	translated
 0x00c98db5	FUN_00c98db5	49	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39914_00c98db5_FUN_00c98db5.c	1	engine-rust/src/runtime/w34/a53.rs	translated
-0x00c98de6	FUN_00c98de6	78	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39915_00c98de6_FUN_00c98de6.c	0		decompiled_uncited
+0x00c98de6	FUN_00c98de6	78	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39915_00c98de6_FUN_00c98de6.c	1	engine-rust/src/runtime/w36/a05.rs	translated
 0x00c98e34	FUN_00c98e34	30	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39916_00c98e34_FUN_00c98e34.c	1	engine-rust/src/runtime/w34/a53.rs	translated
 0x00c98e52	FUN_00c98e52	115	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39917_00c98e52_FUN_00c98e52.c	1	engine-rust/src/runtime/w32/a131.rs	translated
 0x00c98ec5	FUN_00c98ec5	135	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/39918_00c98ec5_FUN_00c98ec5.c	1	engine-rust/src/runtime/w32/a131.rs	translated
@@ -40037,10 +40037,10 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00c9e9b9	FUN_00c9e9b9	119	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40035_00c9e9b9_FUN_00c9e9b9.c	0		decompiled_uncited
 0x00c9ea34	FUN_00c9ea34	119	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40036_00c9ea34_FUN_00c9ea34.c	0		decompiled_uncited
 0x00c9eaaf	FUN_00c9eaaf	1119	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40037_00c9eaaf_FUN_00c9eaaf.c	0		decompiled_uncited
-0x00c9ef0e	FUN_00c9ef0e	193	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40038_00c9ef0e_FUN_00c9ef0e.c	0		decompiled_uncited
-0x00c9efcf	FUN_00c9efcf	285	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40039_00c9efcf_FUN_00c9efcf.c	0		decompiled_uncited
-0x00c9f0ec	FUN_00c9f0ec	58	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40040_00c9f0ec_FUN_00c9f0ec.c	0		decompiled_uncited
-0x00c9f126	FUN_00c9f126	58	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40041_00c9f126_FUN_00c9f126.c	0		decompiled_uncited
+0x00c9ef0e	FUN_00c9ef0e	193	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40038_00c9ef0e_FUN_00c9ef0e.c	1	engine-rust/src/runtime/w36/a05.rs	translated
+0x00c9efcf	FUN_00c9efcf	285	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40039_00c9efcf_FUN_00c9efcf.c	1	engine-rust/src/runtime/w36/a06.rs	translated
+0x00c9f0ec	FUN_00c9f0ec	58	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40040_00c9f0ec_FUN_00c9f0ec.c	1	engine-rust/src/runtime/w36/a06.rs	translated
+0x00c9f126	FUN_00c9f126	58	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40041_00c9f126_FUN_00c9f126.c	1	engine-rust/src/runtime/w36/a06.rs	translated
 0x00c9f160	FUN_00c9f160	704	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40042_00c9f160_FUN_00c9f160.c	0		decompiled_uncited
 0x00c9f420	FUN_00c9f420	104	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40043_00c9f420_FUN_00c9f420.c	0		decompiled_uncited
 0x00c9f488	FUN_00c9f488	104	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40044_00c9f488_FUN_00c9f488.c	0		decompiled_uncited
@@ -40077,7 +40077,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x00ca030e	FUN_00ca030e	32	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40075_00ca030e_FUN_00ca030e.c	0		decompiled_uncited
 0x00ca032e	FUN_00ca032e	35	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40076_00ca032e_FUN_00ca032e.c	1	engine-rust/src/runtime/w33/a49.rs	translated
 0x00ca0351	FUN_00ca0351	31	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40077_00ca0351_FUN_00ca0351.c	1	engine-rust/src/runtime/w33/a49.rs	translated
-0x00ca03a4	FUN_00ca03a4	71	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40078_00ca03a4_FUN_00ca03a4.c	0		decompiled_uncited
+0x00ca03a4	FUN_00ca03a4	71	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40078_00ca03a4_FUN_00ca03a4.c	1	engine-rust/src/runtime/w36/a06.rs	translated
 0x00ca03eb	FUN_00ca03eb	31	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40079_00ca03eb_FUN_00ca03eb.c	1	engine-rust/src/runtime/w35/a06.rs	translated
 0x00ca040a	FUN_00ca040a	28	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40080_00ca040a_FUN_00ca040a.c	1	engine-rust/src/runtime/w31/a131.rs	translated
 0x00ca0426	FUN_00ca0426	33	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/40081_00ca0426_FUN_00ca0426.c	1	engine-rust/src/runtime/w31/a131.rs	translated
