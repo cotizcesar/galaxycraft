@@ -210,3 +210,42 @@ fn a_preserved_trigger_with_a_wait_does_not_starve_later_ones() {
     }
     assert!(w.triggers.as_ref().expect("triggers").switches[5]);
 }
+
+#[test]
+fn rescue_uses_centre_64_square_and_depot_rescues_all_units() {
+    // Rescuer Marine box overlaps [ux-64, ux+64) when dx <= 64 + 8 = 72
+    // (Marine box left extent 8, right extent 9) and misses at dx = 74.
+    let mut w = world(&chk_with(
+        [6, 3, 0, 0, 0, 0, 0, 0],
+        [0, 1, 3, 3, 3, 3, 3, 3],
+        [0; 4],
+        &[0],
+        &[
+            (uid::MARINE, 0, 64, 64),
+            (uid::MARINE, 1, 137, 64), // box [56..=73] misses [73..201) -> no
+        ],
+        &trigger(&[(23, 0, 0, 0)], &[]),
+    ));
+    w.step();
+    assert_eq!(w.units.iter().filter(|u| u.owner == 0).count(), 1);
+
+    // Grounded Command Center within 64 px rescues distant units too.
+    let mut w2 = world(&chk_with(
+        [6, 3, 0, 0, 0, 0, 0, 0],
+        [0, 1, 3, 3, 3, 3, 3, 3],
+        [0; 4],
+        &[0],
+        &[
+            (uid::MARINE, 0, 128, 128),
+            (uid::COMMAND_CENTER, 1, 192, 128),
+            (uid::MARINE, 1, 1800, 1800),
+        ],
+        &trigger(&[(23, 0, 0, 0)], &[]),
+    ));
+    w2.step();
+    assert_eq!(
+        w2.units.iter().filter(|u| u.owner == 0).count(),
+        3,
+        "rescuing a grounded Resource Depot transfers the player's entire force"
+    );
+}

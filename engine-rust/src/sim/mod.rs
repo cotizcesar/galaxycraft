@@ -1115,6 +1115,8 @@ pub struct SimUnit {
     /// Number of weapon events fired, used to select the repeat-attack
     /// animation instead of the initial attack animation.
     pub attacks_fired: u32,
+    /// Per-unit wireframe section-damage permutation seed (`0..=255`).
+    pub wireframe_randomizer: u8,
 }
 
 impl SimUnit {

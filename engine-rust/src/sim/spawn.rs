@@ -2,6 +2,15 @@
 
 use super::*;
 
+fn wireframe_randomizer_seed(id: u32, tick: u64, type_id: u16, x: i32, y: i32) -> u8 {
+    let h = id.wrapping_mul(0x9e37_79b1)
+        ^ (tick as u32).wrapping_mul(0x85eb_ca6b)
+        ^ (type_id as u32).wrapping_mul(0xc2b2_ae35)
+        ^ (x as u32).wrapping_mul(0x27d4_eb2f)
+        ^ ((y as u32) << 16);
+    ((h ^ (h >> 15)).wrapping_mul(0x2c1b_3c6d) >> 24) as u8
+}
+
 impl World {
     pub fn new(data: Arc<GameData>, terrain: Terrain, player_count: usize) -> Self {
         let regions = RegionMap::from_terrain(&terrain);
@@ -539,6 +548,7 @@ impl World {
             anim_tick: 0,
             anim: None,
             attacks_fired: 0,
+            wireframe_randomizer: wireframe_randomizer_seed(id, self.tick, type_id, x, y),
         };
         let idx = self.units.len();
         self.index.insert(id, idx);
@@ -683,6 +693,7 @@ impl World {
             anim_tick: 0,
             anim: None,
             attacks_fired: 0,
+            wireframe_randomizer: wireframe_randomizer_seed(id, self.tick, type_id, x, y),
         };
         let idx = self.units.len();
         self.index.insert(id, idx);

@@ -1,6 +1,9 @@
 //! `impl App`: hud (moved out of `sc_view.rs` by scripts/split_impl.py).
 
 use super::*;
+fn unit_wf(u: &SimUnit, max_hp: i32) -> [u8; 4] {
+    galaxycraft::ui_art::wireframe_states(u.hp, max_hp, u.wireframe_randomizer as u32)
+}
 
 impl App {
     /// Select a few local units so headless captures show the selection HUD
@@ -567,8 +570,7 @@ impl App {
                 side,
             );
             // Damaged sections turn yellow, then red.
-            let states =
-                galaxycraft::ui_art::wireframe_states(u.hp, ty.hit_points_raw as i32, u.id);
+            let states = unit_wf(&u, ty.hit_points_raw as i32);
             if !console.draw_wireframe_hd(fb, u.type_id, rect, states, ty.has_shields) {
                 console.draw_wireframe(
                     fb,
@@ -1022,8 +1024,7 @@ impl App {
             }
             let side = (r.w.min(r.h) as f32 * 0.86).round() as i32;
             let rect = (r.x + (r.w - side) / 2, r.y + (r.h - side) / 2, side, side);
-            let states =
-                galaxycraft::ui_art::wireframe_states(u.hp, ty.hit_points_raw as i32, u.id);
+            let states = unit_wf(u, ty.hit_points_raw as i32);
             if !console.draw_wireframe_hd(fb, u.type_id, rect, states, ty.has_shields) {
                 console.draw_wireframe(fb, u.type_id, rect, None, states);
             }
@@ -1072,8 +1073,7 @@ impl App {
             }
             let side = (r.w.min(r.h) as f32 * 0.86).round() as i32;
             let rect = (r.x + (r.w - side) / 2, r.y + (r.h - side) / 2, side, side);
-            let states =
-                galaxycraft::ui_art::wireframe_states(c.hp, cty.hit_points_raw as i32, c.id);
+            let states = unit_wf(c, cty.hit_points_raw as i32);
             if !console.draw_wireframe_hd(fb, c.type_id, rect, states, cty.has_shields) {
                 console.draw_wireframe(fb, c.type_id, rect, None, states);
             }

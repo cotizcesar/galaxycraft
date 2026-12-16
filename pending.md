@@ -34,11 +34,6 @@ on screen.
   shell and the Irradiate cloud on their targets (front and back shells).  A
   Dropship loading, flying to a point and unloading was checked on screen.
 
-## Terran buildings and client, 2026-11-12
-
-- **Wireframe damage**: the order in which sections turn yellow / red is a
-  seeded permutation per unit (INFERENCE); retail picks them at random.
-
 ## Campaign, 2026-11-13
 
 - **The 68 campaign missions (all six episodes) reach victory only through
@@ -47,21 +42,20 @@ on screen.
   compared with retail for five Episode I and four Episode V missions
   (see `engine-rust/docs/CAMPAIGN-TERRAN.md`); a normal play-through
   (difficulty under player pressure) is not checked.
-- **Rescue range** (`RESCUE_RANGE_PX` = 36, per-axis box gap) is fitted to
-  the Wasteland recording and to two Brood War missions that require an
-  immediate rescue; any value 33-40 fits.  Falsifier: a retail recording
-  of a rescue at a measured distance.
-- **Trigger pass after a Wait** goes on after the trigger that waited
-  instead of restarting at trigger 0 (otherwise Brood War Zerg 1 cannot
-  end).  Falsifier: the retail trigger loop in the corpus.
-- **Campaign AI defence response** (`CampaignAi::defend`) timing is an
-  inference, as is the `attack_prepare` gathering point (three quarters of
-  the way to the target); only Desperate Alliance's first wave is matched
-  to retail.
-- **The Trump Card's Control Tower** is hit from the east at ~11 s in
-  retail (player idle); in ours nothing hits it in the first 50 s.  The
-  shooter is not identified (the nearby tank lacks Siege Mode at start;
-  the Bunker beside it is empty).
+- **Campaign AI defence response** (`CampaignAi::defend`) timing and
+  sending only idle defenders are inference (`defenseuse_*` opcodes
+  register defenders via `FUN_00634520`), as is the `attack_prepare`
+  gathering point (a third of the way to the target in
+  `engine-rust/src/aiscript/attack_prep.rs`); only Desperate Alliance's
+  first wave is matched to retail.
+- **The Trump Card's Control Tower** `(1376, 1056)` is hit from the east
+  at ~11 s in retail (player idle); in ours nothing hits it in the first
+  50 s.  P4's Siege Tank at `(1640, 1209)` acquires the Control Tower on
+  tick 1 (`dist = 305.1 px`), begins an A* detour north around the east
+  cliff (`-> (1660, 1189)`), and stalls there once that northeast step
+  pushes it outside its 256 px `target_acquisition_range` while still in
+  `Order::Idle`.  Needs a retail recording / order-transition check
+  before changing global `order_idle` chasing.
 - **Emperor's Fall (Birds of War)**: the retail recording's minimap shows
   red attack pings at the player's base at ~30 s and ~40 s (off screen,
   no loud audio); ours: Battlecruisers (trigger T10) hit a Missile Turret

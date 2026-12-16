@@ -54,6 +54,16 @@ public class DeobfuscateAndDecompile extends GhidraScript {
         }
     }
 
+    private static final class ChainResult {
+        final int patched;
+        final long finalTarget;
+
+        ChainResult(int patched, long finalTarget) {
+            this.patched = patched;
+            this.finalTarget = finalTarget;
+        }
+    }
+
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
@@ -138,7 +148,7 @@ public class DeobfuscateAndDecompile extends GhidraScript {
                             break;
                         }
                     }
-                    // Final clean disassembly pass from entry; wipe dead stale instructions at targets
+                    // Final clean disassembly pass from entry; wipe dead stale instructions in old body
                     Set<Long> finalReachable = new HashSet<>();
                     collectReachable(entryVal, finalReachable);
                     Function f = getFunctionAt(entry);
@@ -147,6 +157,18 @@ public class DeobfuscateAndDecompile extends GhidraScript {
                         cmd.applyTo(currentProgram, monitor);
                         f = getFunctionAt(entry);
                     } else {
+                        AddressSet bodyCopy = new AddressSet(f.getBody());
+                        var insnIter = currentProgram.getListing().getInstructions(bodyCopy, true);
+                        List<Address[]> toClear = new ArrayList<>();
+                        while (insnIter.hasNext()) {
+                            Instruction stale = insnIter.next();
+                            if (!finalReachable.contains(stale.getMinAddress().getOffset())) {
+                                toClear.add(new Address[]{stale.getMinAddress(), stale.getMaxAddress()});
+                            }
+                        }
+                        for (Address[] span : toClear) {
+                            currentProgram.getListing().clearCodeUnits(span[0], span[1], false);
+                        }
                         CreateFunctionCmd.fixupFunctionBody(currentProgram, f, monitor);
                     }
                     if (f != null && !origName.equals(f.getName()) && !origName.startsWith("FUN_")) {
@@ -343,19 +365,21 @@ public class DeobfuscateAndDecompile extends GhidraScript {
             for (int skip = 0; skip <= 4; skip++) {
                 JccInfo second = decodeJcc(mem, probe);
                 if (second != null && (second.op == (first.op ^ 1))) {
-                    int total = 0;
                     if (second.target == first.target) {
                         patchToJmp(mem, first.addr, first.len, first.target);
-                        total += first.len;
+                        ChainResult cr = patchSameCcChain(mem, first.target, first.op);
+                        return first.len + cr.patched;
                     } else {
+                        ChainResult cr1 = patchSameCcChain(mem, first.target, first.op);
+                        ChainResult cr2 = patchSameCcChain(mem, second.target, second.op);
+                        if (cr1.finalTarget == cr2.finalTarget
+                                && canPatchDirect(first.addr, first.len, cr1.finalTarget)) {
+                            patchToJmp(mem, first.addr, first.len, cr1.finalTarget);
+                            return first.len + cr1.patched + cr2.patched;
+                        }
                         patchToJmp(mem, second.addr, second.len, second.target);
-                        total += second.len;
+                        return second.len + cr1.patched + cr2.patched;
                     }
-                    total += patchSameCcChain(mem, first.target, first.op);
-                    if (second.target != first.target) {
-                        total += patchSameCcChain(mem, second.target, second.op);
-                    }
-                    return total;
                 }
                 int nopLen = flagSafeInsnLen(mem, probe);
                 if (nopLen <= 0) {
@@ -414,20 +438,69 @@ public class DeobfuscateAndDecompile extends GhidraScript {
         if (b0 == 0xF9) { // stc
             return 3;
         }
-        // xor/or/add/sub r8, 0 -> 80 /6(f0..f7) /1(c8..cf) /0(c0..c7) /5(e8..ef) imm8==0
-        if (b0 == 0x80 && b2 == 0x00 && (
-                (b1 >= 0xF0 && b1 <= 0xF7)
-                || (b1 >= 0xC8 && b1 <= 0xCF)
-                || (b1 >= 0xC0 && b1 <= 0xC7)
-                || (b1 >= 0xE8 && b1 <= 0xEF))) {
+        // Short AL imm8 forms: add/or/sub/xor al,0 (CF=0, OF=0), and/test al,imm8
+        if ((b0 == 0x04 || b0 == 0x0C || b0 == 0x2C || b0 == 0x34) && b1 == 0x00) {
             return 1;
         }
-        // xor/or/add/sub r32, 0 -> 83 (c0..c7, c8..cf, e8..ef, f0..f7) imm8==0
-        if (b0 == 0x83 && b2 == 0x00 && (
-                (b1 >= 0xF0 && b1 <= 0xF7)
-                || (b1 >= 0xC8 && b1 <= 0xCF)
-                || (b1 >= 0xC0 && b1 <= 0xC7)
-                || (b1 >= 0xE8 && b1 <= 0xEF))) {
+        if (b0 == 0x24 || b0 == 0xA8) {
+            return 1;
+        }
+        // Short EAX imm32 forms: add/or/sub/xor eax,0; and/test eax,imm32
+        if ((b0 == 0x05 || b0 == 0x0D || b0 == 0x2D || b0 == 0x35)
+                && b.length >= 5 && b[1] == 0 && b[2] == 0 && b[3] == 0 && b[4] == 0) {
+            return 1;
+        }
+        if ((b0 == 0x25 || b0 == 0xA9) && b.length >= 5) {
+            return 1;
+        }
+        // xor/or/add/sub r8, 0 or and r8, imm8 -> 80 /4(e0..e7) /6(f0..f7) /1(c8..cf) /0(c0..c7) /5(e8..ef)
+        if (b0 == 0x80 && b.length >= 3) {
+            if (b1 >= 0xE0 && b1 <= 0xE7) {
+                return 1;
+            }
+            if (b2 == 0x00 && ((b1 >= 0xF0 && b1 <= 0xF7)
+                    || (b1 >= 0xC8 && b1 <= 0xCF)
+                    || (b1 >= 0xC0 && b1 <= 0xC7)
+                    || (b1 >= 0xE8 && b1 <= 0xEF))) {
+                return 1;
+            }
+        }
+        // xor/or/add/sub r32, 0 or and r32, imm8 -> 83
+        if (b0 == 0x83 && b.length >= 3) {
+            if (b1 >= 0xE0 && b1 <= 0xE7) {
+                return 1;
+            }
+            if (b2 == 0x00 && ((b1 >= 0xF0 && b1 <= 0xF7)
+                    || (b1 >= 0xC8 && b1 <= 0xCF)
+                    || (b1 >= 0xC0 && b1 <= 0xC7)
+                    || (b1 >= 0xE8 && b1 <= 0xEF))) {
+                return 1;
+            }
+        }
+        // 81 /4 (and r32, imm32) or /0/1/5/6 with imm32 == 0
+        if (b0 == 0x81 && b.length >= 6) {
+            if (b1 >= 0xE0 && b1 <= 0xE7) {
+                return 1;
+            }
+            if (b[2] == 0 && b[3] == 0 && b[4] == 0 && b[5] == 0
+                    && ((b1 >= 0xF0 && b1 <= 0xF7)
+                    || (b1 >= 0xC8 && b1 <= 0xCF)
+                    || (b1 >= 0xC0 && b1 <= 0xC7)
+                    || (b1 >= 0xE8 && b1 <= 0xEF))) {
+                return 1;
+            }
+        }
+        // test r8, imm8 (F6 /0) or test r32, imm32 (F7 /0)
+        if (b0 == 0xF6 && b.length >= 3 && b1 >= 0xC0 && b1 <= 0xC7) {
+            return 1;
+        }
+        if (b0 == 0xF7 && b.length >= 6 && b1 >= 0xC0 && b1 <= 0xC7) {
+            return 1;
+        }
+        // Register-register and/or (mod=11): clears CF=0, OF=0
+        if ((b0 == 0x20 || b0 == 0x21 || b0 == 0x22 || b0 == 0x23
+                || b0 == 0x08 || b0 == 0x09 || b0 == 0x0A || b0 == 0x0B)
+                && (b1 & 0xC0) == 0xC0) {
             return 1;
         }
         // cmp r, r -> 38/39/3A/3B with mod=11 and reg==rm ((b1 & 0xC0)==0xC0 && ((b1>>3)&7)==(b1&7))
@@ -469,22 +542,38 @@ public class DeobfuscateAndDecompile extends GhidraScript {
         if (insn != null) {
             return insn.getLength();
         }
-        byte[] b = readBytesSafe(mem, addr, 4);
+        byte[] b = readBytesSafe(mem, addr, 6);
         if (b == null) {
             return 0;
         }
         int b0 = b[0] & 0xFF;
         if (b0 == 0xF8 || b0 == 0xF9) return 1;
-        if (b0 == 0x80 || b0 == 0x83) return 3;
+        if (b0 == 0x04 || b0 == 0x0C || b0 == 0x24 || b0 == 0x2C || b0 == 0x34 || b0 == 0xA8) return 2;
+        if (b0 == 0x05 || b0 == 0x0D || b0 == 0x25 || b0 == 0x2D || b0 == 0x35 || b0 == 0xA9) return 5;
+        if (b0 == 0x80 || b0 == 0x83 || b0 == 0xF6) return 3;
+        if (b0 == 0x81 || b0 == 0xF7) return 6;
         if (b0 == 0x38 || b0 == 0x39 || b0 == 0x3A || b0 == 0x3B
                 || b0 == 0x30 || b0 == 0x31 || b0 == 0x32 || b0 == 0x33
+                || b0 == 0x20 || b0 == 0x21 || b0 == 0x22 || b0 == 0x23
+                || b0 == 0x08 || b0 == 0x09 || b0 == 0x0A || b0 == 0x0B
                 || b0 == 0x84 || b0 == 0x85) return 2;
         return 0;
     }
 
+    private boolean canPatchDirect(long addr, int origLen, long target) {
+        if (origLen == 6) {
+            return true;
+        }
+        if (origLen == 2) {
+            long rel = target - (addr + 2);
+            return rel >= -128 && rel <= 127;
+        }
+        return false;
+    }
+
         // Raw-byte matcher for flag-preserving junk/NOPs Blizzard inserts between trap instructions
         // Wait: add shift-by-0 (C0/C1 <modrm mod=11> 00) and pause (F3 90).
-    private int patchSameCcChain(Memory mem, long startTarget, int ccOp) throws Exception {
+    private ChainResult patchSameCcChain(Memory mem, long startTarget, int ccOp) throws Exception {
         int patched = 0;
         long cursor = startTarget;
         for (int depth = 0; depth < 8; depth++) {
@@ -512,7 +601,7 @@ public class DeobfuscateAndDecompile extends GhidraScript {
             patched += nextJcc.len;
             cursor = nextJcc.target;
         }
-        return patched;
+        return new ChainResult(patched, cursor);
     }
 
     private int flagSafeInsnLen(Memory mem, long addr) {

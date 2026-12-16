@@ -407,12 +407,12 @@ impl World {
         }
     }
 
-    /// `Rescue Passive` (order 160): every [`RESCUE_INTERVAL`] ticks a unit
-    /// of a rescuable player joins the first human (not computer, not
-    /// rescuable) player with a unit within [`RESCUE_RANGE_PX`] of its box.  The
-    /// cadence is the retail handler's (`+0x54 = 0xf`, FACT); range and
-    /// rescuer rule are INFERENCE (the Wasteland enemy sits near Raynor and
-    /// must not take him; falsifier: a retail recording of that rescue).
+    /// `Rescue Passive` (`0x0063bef0` / `0x005a57f0`): every [`RESCUE_INTERVAL`]
+    /// ticks a unit of a rescuable player checks whether any human (not
+    /// computer, not rescuable) unit's `units.dat` box overlaps the
+    /// `[ux - 64, uy - 64, ux + 64, uy + 64)` square around its centre.
+    /// Grounded Resource Depots (`0x005b6170`) transfer the entire
+    /// rescuable player's force; other units transfer individually.
     pub(super) fn update_rescues(&mut self) {
         if !self.players.iter().any(|p| p.rescuable) {
             return;
@@ -427,20 +427,50 @@ impl World {
             {
                 continue;
             }
-            let rescuer = self.units.iter().enumerate().find(|&(j, o)| {
-                o.alive
-                    && (o.owner as usize) < 8
-                    && !self
+            let (ux, uy) = (u.x / fp(1), u.y / fp(1));
+            let rescuer = self.units.iter().find(|o| {
+                if !o.alive
+                    || (o.owner as usize) >= 8
+                    || self
                         .players
                         .get(o.owner as usize)
                         .is_none_or(|p| p.rescuable || p.defeated || p.is_computer)
-                    && !is_resource_type(o.type_id)
-                    && o.type_id != uid::START_LOCATION
-                    && self.box_gap_px(i, j) <= RESCUE_RANGE_PX
+                    || is_resource_type(o.type_id)
+                    || o.type_id == uid::START_LOCATION
+                {
+                    return false;
+                }
+                let (ox, oy) = (o.x / fp(1), o.y / fp(1));
+                let (ol, ot, or, ob) = self.data.unit(o.type_id).dimensions.rect_at((ox, oy));
+                or >= ux - RESCUE_RANGE_PX
+                    && ol < ux + RESCUE_RANGE_PX
+                    && ob >= uy - RESCUE_RANGE_PX
+                    && ot < uy + RESCUE_RANGE_PX
             });
-            if let Some(owner) = rescuer.map(|(_, o)| o.owner) {
-                self.units[i].owner = owner;
-                self.rescues.push((self.units[i].id, owner));
+            if let Some(owner) = rescuer.map(|o| o.owner) {
+                let u = &self.units[i];
+                let old_owner = u.owner;
+                let is_depot = (u.completed || matches!(u.type_id, uid::LAIR | uid::HIVE))
+                    && !u.lifted
+                    && matches!(
+                        u.type_id,
+                        uid::COMMAND_CENTER | uid::NEXUS | uid::HATCHERY | uid::LAIR | uid::HIVE
+                    );
+                if is_depot {
+                    for k in &mut self.units {
+                        if k.alive
+                            && k.owner == old_owner
+                            && !is_resource_type(k.type_id)
+                            && k.type_id != uid::START_LOCATION
+                        {
+                            k.owner = owner;
+                            self.rescues.push((k.id, owner));
+                        }
+                    }
+                } else {
+                    self.units[i].owner = owner;
+                    self.rescues.push((self.units[i].id, owner));
+                }
             }
         }
     }

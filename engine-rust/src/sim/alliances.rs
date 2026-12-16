@@ -8,21 +8,15 @@ pub const NEUTRAL_PLAYER: u8 = 11;
 
 /// `OWNR` value of a "Rescue Passive" player.
 pub const OWNR_RESCUE_PASSIVE: u8 = 3;
-/// Ticks between two rescue checks (retail order 160 handler resets its
-/// timer at `+0x54` to 15).
-pub const RESCUE_INTERVAL: u64 = 15;
-/// Gap between the `units.dat` boxes (larger of the x and y gaps) at which
-/// a rescuable unit is rescued.  INFERENCE fitted to three observations:
-/// the retail Wasteland recording (2026-11-05,
-/// `Screencast_20261105_074011`) rescues Raynor's Vulture with the nearest
-/// Marine ~55 px away centre to centre (a gap of ~31 px) and not at
-/// ~65-75 px; Brood War Zerg 8 and Protoss 5 have a defeat trigger that
-/// fires within two seconds unless rescuable units beside the starting
-/// force change hands at once (Zerg 8: gateways and Dark Templars a few
-/// px away by their boxes; Protoss 5: Artanis 29 x 33 px away, ~45 px
-/// diagonally, so the gap is per axis, not Euclidean).  Any value from 33
-/// to 40 fits; 36 is the middle.
-pub const RESCUE_RANGE_PX: i32 = 36;
+/// Ticks between two rescue checks (`0x0063bef0`: resets `orderTimer` at
+/// `+0x54` to 1 inside the 8-tick Carry8 lane).
+pub const RESCUE_INTERVAL: u64 = 8;
+/// Half-extent in px around a rescuable unit's centre (`0x0063bef0` builds
+/// `[ux - 64, uy - 64, ux + 64, uy + 64)` and passes it to `0x005a57f0`).
+/// A human unit whose `units.dat` box overlaps that square rescues the
+/// unit (or all units of the rescuable player for a grounded Resource
+/// Depot per `0x005b6170`).
+pub const RESCUE_RANGE_PX: i32 = 64;
 
 /// The owner a trigger sees: map resources are kept under player 0 for
 /// bookkeeping but belong to player 12 (index 11) in retail, so "Player 1

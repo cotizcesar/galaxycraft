@@ -432,9 +432,10 @@ impl TriggerSystem {
             if world.tick < self.state.wait_until[player] {
                 continue;
             }
-            // A previous Wait action resumes the rest of that trigger first,
-            // then the pass goes on after it (a preserved trigger with a Wait
-            // must not starve the later ones: Brood War Zerg 1's ending).
+            // Verified against retail `FUN_007ab1e0`: a Wait action keeps
+            // the trigger flagged (`+0x940` bit 0) at `+0x95f` so later
+            // passes resume the remaining actions first and then continue at
+            // `ti + 1` rather than restarting from trigger 0 (Brood War Zerg 1).
             let mut first = 0;
             if let Some((ti, start)) = self.state.resume[player] {
                 if self.paused && self.state.pause_source != Some((player, ti)) {

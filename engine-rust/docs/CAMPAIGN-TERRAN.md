@@ -215,9 +215,9 @@ Three engine bugs made missions unwinnable, for a player too:
 
 | problem | missions | fix |
 |---|---|---|
-| Rescue measured centre to centre (64 px): units a mission expects to change hands at once stayed rescuable, and a defeat trigger fired | Brood War Zerg 8 (defeat on tick 1), Protoss 5 (Artanis, tick 49) | gap between the `units.dat` boxes, per axis, ≤ 36 px (`sim/alliances.rs`; INFERENCE, see `pending.md`) |
+| Rescue measured centre to centre (64 px): units a mission expects to change hands at once stayed rescuable, and a defeat trigger fired | Brood War Zerg 8 (defeat on tick 1), Protoss 5 (Artanis, tick 49) | retail `0x0063bef0` / `0x005a57f0`: rescuer `units.dat` box overlaps `[ux - 64, uy - 64, ux + 64, uy + 64)` every 8 ticks; grounded Resource Depot (`0x005b6170`) transfers the whole force (`sim/alliances.rs`, `sim/step.rs`) |
 | Map resources are kept under player 1, so "Player 1 commands at most 0 buildings" never held while a Vespene Geyser stood; Set Resources (action 52) on player 12 found nothing | Protoss tutorial, Protoss 1, Protoss 3 | triggers see resources as player 12's (`sim::trigger_owner`) |
-| After a Wait the trigger pass started over at trigger 0, so a preserved trigger with a Wait ran again before any later trigger, forever | Brood War Zerg 1 | the pass goes on after the trigger that waited, also when the Wait ends between trigger cycles (`trigger.rs`; INFERENCE) |
+| After a Wait the trigger pass started over at trigger 0, so a preserved trigger with a Wait ran again before any later trigger, forever | Brood War Zerg 1 | the pass goes on after the trigger that waited, also when the Wait ends between trigger cycles (`trigger.rs`; verified against `FUN_007ab1e0`) |
 
 The rest were solver gaps (goals it did not yet read): "at most / exactly
 N in a location", enemy units to clear from a location, unit classes in

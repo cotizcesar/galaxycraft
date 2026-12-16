@@ -93,19 +93,19 @@ fn rescuable_units_are_nobodys_target_and_join_the_first_comer() {
     let hp = w.units[raynor].hp;
     assert!(!w.hostile(0, 2) && !w.hostile(2, 1) && w.hostile(0, 1));
     // The retail handler polls on the first tick (Backwater Station's
-    // Raynor line is on the first game frame), then every 15 ticks.
+    // Raynor line is on the first game frame), then every 8 ticks.
     w.step();
     assert_eq!(w.units[raynor].owner, 0, "rescued by the adjacent Marine");
     assert_eq!(w.units[marine].target, None);
     // One placed next to the Marine after the first poll waits for the
-    // next one (tick 16) without being shot.
+    // next one (tick 9) without being shot.
     let late = w.spawn(2, uid::MARINE, 100, 120).unwrap();
-    for _ in 0..14 {
+    for _ in 0..7 {
         w.step();
     }
-    assert_eq!(w.units[late].owner, 2, "tick 15: not polled yet");
+    assert_eq!(w.units[late].owner, 2, "tick 8: not polled yet");
     w.step();
-    assert_eq!(w.units[late].owner, 0, "tick 16: rescued");
+    assert_eq!(w.units[late].owner, 0, "tick 9: rescued");
     assert_eq!(w.units[raynor].hp, hp, "never attacked");
     assert_eq!(w.units[far].owner, 2, "nobody within reach");
     assert_eq!(w.units[held].owner, 2, "computers never rescue");
