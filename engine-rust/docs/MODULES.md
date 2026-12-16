@@ -75,7 +75,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `campaign.rs` | 652 | Retail campaign missions and the pre-mission briefing screens. |
 | `campaign_progress.rs` | 973 | Campaign selection logic of the retail episode screen (`glucmpgn` / |
 | `cinematic.rs` | 307 | Streaming playback of the retail WebM cinematics. |
-| `client/mod.rs` | 90 | Recovered client/UI translations that do not belong to the rules core. |
+| `client/mod.rs` | 92 | Recovered client/UI translations that do not belong to the rules core. |
 | `client/translated/a15.rs` | 252 |  |
 | `client/translated/a16.rs` | 694 |  |
 | `client/translated/a17.rs` | 413 |  |
@@ -143,7 +143,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `replay_tests.rs` | 181 |  |
 | `retail.rs` | 2632 | Read-only access to the retail StarCraft installation. |
 | `retail_replay.rs` | 662 | Reader for the retail StarCraft Remastered `.rep` container. |
-| `runtime/mod.rs` | 87 | Runtime/library translations recovered from the shipped image. |
+| `runtime/mod.rs` | 89 | Runtime/library translations recovered from the shipped image. |
 | `runtime/translated/a41.rs` | 811 |  |
 | `runtime/translated/a42.rs` | 564 |  |
 | `runtime/translated/a43.rs` | 1500 |  |
@@ -169,14 +169,14 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `sfx.rs` | 281 | `arr\sfxdata.tbl` — the shipped sound-file name table. |
 | `sim/alliances.rs` | 118 | `impl World`: starting alliances of a use-map-settings scenario. |
 | `sim/animation.rs` | 245 | `impl World`: animation (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/combat.rs` | 892 | `impl World`: combat (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/combat.rs` | 941 | `impl World`: combat (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/creep_power.rs` | 277 | `impl World`: creep power (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/damage.rs` | 953 | `impl World`: damage (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/lift.rs` | 283 | `impl World`: lifting and landing Terran buildings, and their add-ons |
 | `sim/mod.rs` | 2561 | Deterministic StarCraft rules simulation. |
 | `sim/movement.rs` | 827 | `impl World`: movement (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/nuke.rs` | 292 | `impl World`: nuke (moved out of `mod.rs` by scripts/split_impl.py). |
-| `sim/orders.rs` | 692 | `impl World`: orders (moved out of `mod.rs` by scripts/split_impl.py). |
+| `sim/orders.rs` | 729 | `impl World`: orders (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/production.rs` | 1445 | `impl World`: production (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/projectiles.rs` | 414 | `impl World`: projectiles (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/protoss.rs` | 386 | `impl World`: Protoss-specific simulation rules (Psi field matrix, |
@@ -211,6 +211,6 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | directory | files | lines |
 |---|---|---|
 | `ai_recovered/wNN/` | 5 | 2530 |
-| `client/wNN/` | 121 | 36276 |
-| `runtime/wNN/` | 541 | 79692 |
+| `client/wNN/` | 123 | 37258 |
+| `runtime/wNN/` | 544 | 81626 |
 | `sim/translated/wNN/` | 56 | 23867 |
