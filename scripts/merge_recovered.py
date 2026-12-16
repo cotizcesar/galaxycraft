@@ -32,6 +32,8 @@ def main() -> int:
     parser.add_argument("--decomp", required=True, type=Path)
     parser.add_argument("--include-warning", action="store_true",
                         help="also merge bodies with Ghidra's bad-data warning")
+    parser.add_argument("--upgrade-obfuscated", action="store_true",
+                        help="also replace existing halt_baddata / bad-instruction bodies when source is clean")
     args = parser.parse_args()
 
     buckets = [args.recovered / "clean"]
@@ -48,8 +50,15 @@ def main() -> int:
                 continue
             target = None
             for candidate in args.decomp.glob(f"*_{addr}_*.c"):
-                first = candidate.open(encoding="utf-8", errors="ignore").readline()
-                if "DECOMPILE_FAILED" in first:
+                head = candidate.open(encoding="utf-8", errors="ignore").read(2048)
+                first = head.splitlines()[0] if head else ""
+                replace_failed = "DECOMPILE_FAILED" in first
+                replace_obf = (
+                    args.upgrade_obfuscated
+                    and bucket.name == "clean"
+                    and ("halt_baddata" in head or "Control flow encountered bad instruction data" in head)
+                )
+                if replace_failed or replace_obf:
                     target = candidate
                     break
             if target is None:
