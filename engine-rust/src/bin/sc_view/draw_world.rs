@@ -359,12 +359,13 @@ impl App {
             // detector are hidden even with the fog switched off.  A
             // scouted building stays drawn where it was seen.
             let mut remembered = false;
+            let cloaked = u.status.cloaked || u.status.passively_cloaked;
             if u.owner as usize != self.local_player
-                && (self.fog_on() || u.status.cloaked || u.status.burrowed)
+                && (self.fog_on() || cloaked || u.status.burrowed)
                 && !self.world.can_see_unit(self.local_player as u8, i)
             {
                 if self.fog_on()
-                    && !u.status.cloaked
+                    && !cloaked
                     && !u.status.burrowed
                     && self.fog_mem.seen.contains_key(&u.id)
                 {
@@ -429,9 +430,7 @@ impl App {
             let u = &self.world.units[i];
             // Own cloaked units see-through (measured); a detected enemy's warps the ground.
             let see_through = self.own_see_through(i);
-            let cloak = u
-                .status
-                .cloaked
+            let cloak = (u.status.cloaked || u.status.passively_cloaked)
                 .then(|| fb.save_rect(sx - 48, sy - 48, 96, 96));
             // SD fog is under the units: darken a remembered building by hand.
             let fogged = remembered.then(|| fb.save_rect(sx - 96, sy - 96, 192, 192));

@@ -36,6 +36,8 @@ impl World {
         };
         if !self.units[tidx].alive
             || !self.units[tidx].completed
+            || self.units[tidx].status.hallucination
+            || self.units[i].status.hallucination
             || tidx == i
             || self.units[tidx].owner != self.units[i].owner
             || self.data.unit(self.units[i].type_id).is_building()
@@ -212,12 +214,16 @@ impl World {
             self.units[j].y = y;
             if !building {
                 let ty = self.data.unit(self.units[j].type_id).clone();
-                let cooldown = [self.data.ground_weapon(&ty), self.data.air_weapon(&ty)]
+                let mut cooldown = [self.data.ground_weapon(&ty), self.data.air_weapon(&ty)]
                     .into_iter()
                     .flatten()
                     .map(|w| self.modified_cooldown(j, w))
                     .max()
                     .unwrap_or(0);
+                if matches!(self.units[j].type_id, uid::REAVER | 81) {
+                    cooldown = cooldown.max(30);
+                    self.units[j].special_cooldown = self.units[j].special_cooldown.max(30);
+                }
                 self.units[j].cooldown = self.units[j].cooldown.max(cooldown);
             }
         }

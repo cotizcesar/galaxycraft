@@ -676,7 +676,8 @@ impl World {
     pub(super) fn speed_of(&self, i: usize) -> i32 {
         let u = &self.units[i];
         let ty = self.data.unit(u.type_id);
-        if u.status.lockdown_ticks > 0 || u.status.stasis_ticks > 0 {
+        if u.status.lockdown_ticks > 0 || u.status.stasis_ticks > 0 || u.status.maelstrom_ticks > 0
+        {
             return 0;
         }
         if u.status.sieged || u.status.burrowed {

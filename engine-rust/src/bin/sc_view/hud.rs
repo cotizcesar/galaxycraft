@@ -1324,13 +1324,36 @@ impl App {
             _ => {}
         }
         if ty.is_building() {
+            if self
+                .world
+                .index_of(u.id)
+                .is_some_and(|i| !self.world.building_powered(i))
+            {
+                text(self, fb, control(self, -20), "Unpowered", false);
+            }
             return;
         }
-        if ty.rank != 0 {
+        if u.status.hallucination && u.owner as usize == self.local_player {
+            text(self, fb, control(self, -20), "Hallucination", false);
+        } else if ty.rank != 0 {
             let rank = string(self, 1302 + ty.rank as u16);
             text(self, fb, control(self, -20), &rank, false);
         }
-        let kills = format!("{} {}", string(self, STAT_KILLS), u.kills);
+        let kills = if galaxycraft::sim::is_carrier_reaver_family(u.type_id) {
+            format!(
+                "{} {}  [{}{}]",
+                string(self, STAT_KILLS),
+                u.kills,
+                u.hangar,
+                if u.hangar_queue.is_empty() {
+                    String::new()
+                } else {
+                    format!("+{}", u.hangar_queue.len())
+                }
+            )
+        } else {
+            format!("{} {}", string(self, STAT_KILLS), u.kills)
+        };
         text(self, fb, control(self, -21), &kills, false);
         // Armour then weapon boxes (shields first for Protoss, drawn by
         // `draw_hud_upgrade` in box 3).

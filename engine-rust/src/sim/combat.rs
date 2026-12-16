@@ -187,6 +187,9 @@ impl World {
             return None;
         }
         let ty = self.data.unit(u.type_id);
+        if ty.is_building() && (!u.completed || !self.building_powered(i)) {
+            return None;
+        }
         let mut acq_range = self.data.target_acquisition_px(ty);
         if u.type_id == uid::HYDRALISK
             && self
@@ -196,12 +199,17 @@ impl World {
         {
             acq_range += 32;
         }
+        if (u.type_id == uid::DRAGOON
+            && self
+                .players
+                .get(u.owner as usize)
+                .is_some_and(|p| p.upgrade_level(upgrade::SINGULARITY_CHARGE) > 0))
+            || u.type_id == 78
+        {
+            acq_range += 64;
+        }
         if is_carrier_reaver_family(u.type_id) {
-            acq_range = acq_range.max(if u.type_id == uid::CARRIER {
-                8 * 32
-            } else {
-                10 * 32
-            });
+            acq_range = acq_range.max(8 * 32);
         }
         if acq_range == 0 {
             return None;
@@ -249,6 +257,9 @@ impl World {
                 self.data.ground_weapon(ty)
             }) else {
                 if !is_carrier_reaver_family(u.type_id) {
+                    continue;
+                }
+                if matches!(u.type_id, uid::REAVER | 81) && self.is_air_unit(other_idx) {
                     continue;
                 }
                 // Carriers and Reavers attack through their hangar units.
@@ -306,8 +317,8 @@ impl World {
             uid::MARINE if has(upgrade::U238_SHELLS) => 32,
             uid::HYDRALISK if has(upgrade::GROOVED_SPINES) => 32,
             uid::DRAGOON if has(upgrade::SINGULARITY_CHARGE) => 64,
-            // 75 = Fenix (Dragoon).
-            75 => 64,
+            // 78 = Fenix (Dragoon). 75 is Zeratul (melee).
+            78 => 64,
             uid::GOLIATH | uid::GOLIATH_TURRET
                 if self.is_air_unit(target) && has(upgrade::CHARON_BOOSTERS) =>
             {
@@ -673,38 +684,74 @@ impl World {
         let ty = self.units[attacker].type_id;
         let dist = self.distance(attacker, target);
         match ty {
-            uid::CARRIER => {
-                if self.units[attacker].special_cooldown > 0 {
-                    return true;
-                }
-                if self.units[attacker].hangar == 0 || dist > 8 * 32 * fp(1) {
-                    return false;
-                }
-                if self.units[attacker].cooldown == 0 {
-                    let w = self.data.weapon(wid::PULSE_CANNON).cloned();
-                    if let Some(w) = w {
-                        self.spawn_projectile(attacker, target, wid::PULSE_CANNON, &w);
-                        self.units[attacker].cooldown = 9;
-                    }
-                }
-                true
-            }
-            uid::REAVER => {
+            uid::CARRIER | 82 => {
                 if self.units[attacker].special_cooldown > 0 {
                     return true;
                 }
                 if self.units[attacker].hangar == 0 || dist > 10 * 32 * fp(1) {
                     return false;
                 }
+                let attacker_id = self.units[attacker].id;
+                let target_id = self.units[target].id;
+                let owner = self.units[attacker].owner as usize;
                 if self.units[attacker].cooldown == 0 {
-                    let w = self.data.weapon(wid::SCARAB).cloned();
-                    if let Some(w) = w {
-                        let before = self.projectiles.len();
-                        self.spawn_projectile(attacker, target, wid::SCARAB, &w);
-                        if self.projectiles.len() > before {
-                            self.units[attacker].hangar -= 1;
-                            self.units[attacker].special_cooldown = 0x3c;
+                    let out = self.outside_hangar_count(attacker_id, uid::INTERCEPTOR);
+                    if out < self.units[attacker].hangar {
+                        let (cx, cy) = (
+                            self.units[attacker].x / fp(1),
+                            self.units[attacker].y / fp(1),
+                        );
+                        if let Ok(int_idx) = self.spawn_px(owner, uid::INTERCEPTOR, cx, cy) {
+                            self.units[int_idx].connected_unit = Some(attacker_id);
+                            self.units[int_idx].order = Order::AttackUnit { target: target_id };
                         }
+                    }
+                    let max_s = fp(self.data.unit(uid::INTERCEPTOR).shield_points as i32);
+                    for j in 0..self.units.len() {
+                        if self.units[j].alive
+                            && self.units[j].type_id == uid::INTERCEPTOR
+                            && self.units[j].connected_unit == Some(attacker_id)
+                            && (max_s == 0 || self.units[j].shields * 4 >= max_s)
+                        {
+                            self.units[j].order = Order::AttackUnit { target: target_id };
+                        }
+                    }
+                    self.units[attacker].cooldown = 7;
+                }
+                true
+            }
+            uid::REAVER | 81 => {
+                if self.units[attacker].status.disruption_ticks > 0
+                    || self.is_air_unit(target)
+                    || self.units[target].invincible
+                    || self.units[target].status.stasis_ticks > 0
+                    || dist > 8 * 32 * fp(1)
+                {
+                    return false;
+                }
+                let attacker_id = self.units[attacker].id;
+                if self.units[attacker].special_cooldown > 0
+                    || self.outside_hangar_count(attacker_id, uid::SCARAB) > 0
+                {
+                    return true;
+                }
+                if self.units[attacker].hangar == 0 {
+                    return false;
+                }
+                let target_id = self.units[target].id;
+                let owner = self.units[attacker].owner as usize;
+                if self.units[attacker].cooldown == 0 {
+                    let (rx, ry) = (
+                        self.units[attacker].x / fp(1),
+                        self.units[attacker].y / fp(1),
+                    );
+                    if let Ok(s_idx) = self.spawn_px(owner, uid::SCARAB, rx, ry) {
+                        self.units[s_idx].connected_unit = Some(attacker_id);
+                        self.units[s_idx].expires_at = self.tick as i64 + SCARAB_LIFETIME_TICKS;
+                        self.units[s_idx].order = Order::AttackUnit { target: target_id };
+                        self.units[attacker].hangar -= 1;
+                        self.units[attacker].special_cooldown = 0x3c;
+                        self.units[attacker].cooldown = 0x3c;
                     }
                 }
                 true
@@ -722,6 +769,7 @@ impl World {
                 || !self.units[b].completed
                 || self.units[b].type_id != uid::BUNKER
                 || self.units[b].cargo.is_empty()
+                || self.units[b].status.disruption_ticks > 0
             {
                 continue;
             }
@@ -742,6 +790,7 @@ impl World {
                 if self.units[o].status.lockdown_ticks > 0
                     || self.units[o].status.stasis_ticks > 0
                     || self.units[o].status.maelstrom_ticks > 0
+                    || self.units[o].status.disruption_ticks > 0
                 {
                     continue;
                 }

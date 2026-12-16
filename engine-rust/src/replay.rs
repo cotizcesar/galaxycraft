@@ -944,6 +944,8 @@ fn hash_unit(h: &mut DefaultHasher, u: &SimUnit) {
     u.build_remaining.hash(h);
     u.build_total.hash(h);
     u.hangar.hash(h);
+    u.hangar_queue.hash(h);
+    u.hangar_timer.hash(h);
     match &u.anim {
         None => 0u8.hash(h),
         Some(a) => {
@@ -984,6 +986,7 @@ fn hash_unit(h: &mut DefaultHasher, u: &SimUnit) {
     s.parasite_mask.hash(h);
     s.optical_flare_ticks.hash(h);
     s.cloaked.hash(h);
+    s.passively_cloaked.hash(h);
     s.burrowed.hash(h);
     s.sieged.hash(h);
     s.revealed_ticks.hash(h);

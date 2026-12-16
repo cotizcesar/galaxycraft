@@ -47,15 +47,23 @@ impl World {
             }
             hit::LOCKDOWN => {
                 if let Some(t) = target_idx {
-                    self.units[t].status.apply_lockdown(LOCKDOWN_UPDATES);
-                    let id = self.units[t].id;
-                    self.push_spell_cue(SpellCueKind::LockdownHit, id);
+                    if self.units[t].status.hallucination {
+                        self.kill_unit(t);
+                    } else {
+                        self.units[t].status.apply_lockdown(LOCKDOWN_UPDATES);
+                        let id = self.units[t].id;
+                        self.push_spell_cue(SpellCueKind::LockdownHit, id);
+                    }
                 }
             }
             hit::PARASITE => {
                 if let Some(t) = target_idx {
-                    self.units[t].status.parasite = true;
-                    self.units[t].status.parasite_mask |= 1u16 << owner.min(15);
+                    if self.units[t].status.hallucination {
+                        self.kill_unit(t);
+                    } else {
+                        self.units[t].status.parasite = true;
+                        self.units[t].status.parasite_mask |= 1u16 << owner.min(15);
+                    }
                 }
             }
             hit::BROODLINGS => {
@@ -114,9 +122,13 @@ impl World {
                 if let Some(t) = target_idx
                     && !self.data.unit(self.units[t].type_id).is_building()
                 {
-                    // Any non-building unit can carry the aura; only
-                    // biological units in range take damage.
-                    self.units[t].status.apply_irradiate(IRRADIATE_UPDATES);
+                    if self.units[t].status.hallucination {
+                        self.kill_unit(t);
+                    } else {
+                        // Any non-building unit can carry the aura; only
+                        // biological units in range take damage.
+                        self.units[t].status.apply_irradiate(IRRADIATE_UPDATES);
+                    }
                 }
             }
             hit::ENSNARE => {
@@ -140,7 +152,11 @@ impl World {
                     {
                         continue;
                     }
-                    self.units[j].status.apply_ensnare();
+                    if self.units[j].status.hallucination {
+                        self.kill_unit(j);
+                    } else {
+                        self.units[j].status.apply_ensnare();
+                    }
                 }
             }
             hit::PLAGUE => {
@@ -162,17 +178,42 @@ impl World {
                         continue;
                     }
                     self.units[j].status.apply_plague();
+                    if self.units[j].status.hallucination {
+                        self.kill_unit(j);
+                    }
                 }
             }
             hit::STASIS => {
+                let (ix, iy) = (pos.0 / fp(1), pos.1 / fp(1));
                 for j in 0..self.units.len() {
-                    if self.units[j].alive
-                        && !self.units[j].status.burrowed
-                        && !self.data.unit(self.units[j].type_id).is_building()
-                        && self.distance_to_point(j, pos) <= fp(64)
+                    if !self.units[j].alive
+                        || j == source
+                        || self.units[j].invincible
+                        || self.units[j].in_transport.is_some()
+                        || self.units[j].status.burrowed
+                        || self.data.unit(self.units[j].type_id).is_building()
                     {
-                        self.units[j].status.apply_stasis(STASIS_UPDATES);
+                        continue;
                     }
+                    let rect = self
+                        .data
+                        .unit(self.units[j].type_id)
+                        .dimensions
+                        .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                    if rect.2 < ix - 48 || rect.0 > ix + 48 || rect.3 < iy - 48 || rect.1 > iy + 48
+                    {
+                        continue;
+                    }
+                    if self.units[j].status.hallucination {
+                        self.kill_unit(j);
+                        continue;
+                    }
+                    self.units[j].status.apply_stasis(STASIS_UPDATES);
+                    let jid = self.units[j].id;
+                    self.cancel_nuke_for(jid);
+                    self.units[j].path.clear();
+                    self.units[j].target = None;
+                    self.push_spell_cue(SpellCueKind::StasisHit, jid);
                 }
             }
             hit::DARK_SWARM => {
@@ -244,7 +285,8 @@ impl World {
             }
             hit::FEEDBACK => {
                 if let Some(t) = target_idx {
-                    self.feedback_damage(t, source as u32);
+                    let source_id = self.units.get(source).map(|u| u.id).unwrap_or(0);
+                    self.feedback_damage(t, source_id);
                 }
             }
             hit::OPTICAL_FLARE => {
@@ -253,15 +295,33 @@ impl World {
                 }
             }
             hit::MAELSTROM => {
+                let (ix, iy) = (pos.0 / fp(1), pos.1 / fp(1));
                 for j in 0..self.units.len() {
-                    if self.units[j].alive
-                        && !self.units[j].status.burrowed
-                        && self.distance_to_point(j, pos) <= fp(64)
-                        && self.data.unit(self.units[j].type_id).is_organic()
-                        && !self.data.unit(self.units[j].type_id).is_building()
+                    if !self.units[j].alive
+                        || self.units[j].invincible
+                        || self.units[j].in_transport.is_some()
+                        || self.units[j].status.burrowed
+                        || !self.data.unit(self.units[j].type_id).is_organic()
+                        || self.data.unit(self.units[j].type_id).is_building()
                     {
-                        self.units[j].status.apply_maelstrom(MAELSTROM_UPDATES);
+                        continue;
                     }
+                    let rect = self
+                        .data
+                        .unit(self.units[j].type_id)
+                        .dimensions
+                        .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                    if rect.2 < ix - 48 || rect.0 > ix + 48 || rect.3 < iy - 48 || rect.1 > iy + 48
+                    {
+                        continue;
+                    }
+                    if self.units[j].status.hallucination {
+                        self.kill_unit(j);
+                        continue;
+                    }
+                    self.units[j].status.apply_maelstrom(MAELSTROM_UPDATES);
+                    let jid = self.units[j].id;
+                    self.push_spell_cue(SpellCueKind::MaelstromHit, jid);
                 }
             }
             _ => {}
@@ -343,6 +403,10 @@ impl World {
                 4
             };
             if weapon_id == wid::PSIONIC_STORM {
+                if self.units[j].status.hallucination {
+                    self.kill_unit(j);
+                    continue;
+                }
                 self.units[j].status.psi_storm_guard = 1;
             }
             self.apply_hit_from(owner, source, j, weapon, divisor);
@@ -374,7 +438,12 @@ impl World {
         let mut reach: Vec<(usize, i32)> = Vec::new();
         for j in 0..self.units.len() {
             let u = &self.units[j];
-            if !u.alive || j == source || !self.is_air_unit(j) {
+            if !u.alive
+                || j == source
+                || u.invincible
+                || u.status.stasis_ticks > 0
+                || !self.is_air_unit(j)
+            {
                 continue;
             }
             if u.owner == owner && Some(u.id) != target {
@@ -500,7 +569,11 @@ impl World {
             return;
         }
         let t_owner = self.units[target].owner;
-        if t_owner as usize >= self.players.len() {
+        if t_owner as usize >= self.players.len()
+            || self.units[target].invincible
+            || self.units[target].status.stasis_ticks > 0
+            || self.players[t_owner as usize].cheats.invincible
+        {
             return;
         }
         let t_ty = self.data.unit(self.units[target].type_id).clone();
@@ -542,14 +615,22 @@ impl World {
         if result.damage.shield_damage > 0 {
             self.units[target].shields =
                 (self.units[target].shields - result.damage.shield_damage).max(0);
+            let tid = self.units[target].id;
+            self.push_spell_cue(SpellCueKind::ShieldHit, tid);
         }
+        let source_id = self.units.get(_source).map(|u| u.id).unwrap_or(0);
         if result.damage.hp_damage > 0 {
             // `_source` is the attacker's index (`usize::MAX` once it died);
             // `last_damage_source` stores unit ids, which is what
             // `kill_unit` resolves to credit the kill.  Passing the index
             // credited kills to whichever unit had that id.
-            let source_id = self.units.get(_source).map(|u| u.id).unwrap_or(0);
             self.damage_hp(target, result.damage.hp_damage, source_id);
+        } else if result.damage.shield_damage > 0 {
+            self.units[target].last_damaged = self.tick;
+            if source_id != 0 {
+                self.units[target].last_damage_source = source_id;
+                self.retaliate(target, source_id);
+            }
         }
     }
 
@@ -568,10 +649,16 @@ impl World {
         Ok(())
     }
 
-    /// Feedback drains every 1/256 energy point and deals exactly that many
-    /// 1/256 HP of damage.  Defensive Matrix absorbs the damage first; shields
-    /// and armour are bypassed, as in the retail spell.
-    pub(super) fn feedback_damage(&mut self, target: usize, source: u32) {
+    /// Feedback drains every 1/256 energy point and deals that much
+    /// `IgnoreArmor` damage: Defensive Matrix first, then plasma shields (if
+    /// `shields >= 256`, ignoring shield upgrades), then HP (ignoring armor).
+    pub(super) fn feedback_damage(&mut self, target: usize, source_id: u32) {
+        if !self.units[target].alive
+            || self.units[target].invincible
+            || self.units[target].status.stasis_ticks > 0
+        {
+            return;
+        }
         let energy = self.units[target].energy_fixed();
         if energy <= 0 {
             return;
@@ -591,14 +678,32 @@ impl World {
         } else {
             0
         };
-        let hp_damage = energy - absorbed;
-        if hp_damage > 0 {
-            self.damage_hp(target, hp_damage, source);
+        let mut rem = energy - absorbed;
+        let mut shield_dmg = 0;
+        let has_shields = self.data.unit(self.units[target].type_id).has_shields;
+        if rem > 0 && has_shields && self.units[target].shields >= fp(1) {
+            shield_dmg = rem.min(self.units[target].shields);
+            self.units[target].shields = (self.units[target].shields - shield_dmg).max(0);
+            rem -= shield_dmg;
+            let tid = self.units[target].id;
+            self.push_spell_cue(SpellCueKind::ShieldHit, tid);
+        }
+        if rem > 0 {
+            self.damage_hp(target, rem, source_id);
+        } else if shield_dmg > 0 {
+            self.units[target].last_damaged = self.tick;
+            if source_id != 0 {
+                self.units[target].last_damage_source = source_id;
+                self.retaliate(target, source_id);
+            }
         }
     }
 
     pub(super) fn damage_hp(&mut self, target: usize, amount: i32, source: u32) {
-        if !self.units[target].alive || self.units[target].invincible {
+        if !self.units[target].alive
+            || self.units[target].invincible
+            || self.units[target].status.stasis_ticks > 0
+        {
             return;
         }
         let target_owner = self.units[target].owner as usize;
@@ -663,7 +768,6 @@ impl World {
         if !self.units[i].alive {
             return;
         }
-        let was_completed = self.units[i].completed;
         let saved_gas = self.units[i].resource_amount;
         let (gx_fp, gy_fp) = (self.units[i].x, self.units[i].y);
         self.units[i].alive = false;
@@ -698,6 +802,23 @@ impl World {
         self.units[i].order = Order::Die;
         let type_id = self.units[i].type_id;
         let dead_id = self.units[i].id;
+        let parent_carrier = if type_id == uid::INTERCEPTOR {
+            self.units[i].connected_unit
+        } else {
+            None
+        };
+        let attached_interceptors: Vec<usize> = if matches!(type_id, uid::CARRIER | 82) {
+            self.units
+                .iter()
+                .enumerate()
+                .filter(|(_, u)| {
+                    u.alive && u.type_id == uid::INTERCEPTOR && u.connected_unit == Some(dead_id)
+                })
+                .map(|(idx, _)| idx)
+                .collect()
+        } else {
+            Vec::new()
+        };
         self.cancel_nuke_for(dead_id);
         self.remove_target_references(dead_id);
         // Translation batch 29 (`0x005b05a0`): carrier/reaver hangars empty
@@ -712,23 +833,19 @@ impl World {
         if is_creep_source(type_id) {
             self.creep_dirty = true;
         }
-        // Destroying a completed Refinery/Assimilator/Extractor restores the
-        // Vespene Geyser underneath with the remaining gas (`OpenBW kill_unit`).
-        if is_gas_building(type_id) && was_completed {
-            let g = self.units.iter().position(|u| {
-                !u.alive
-                    && u.type_id == uid::VESPENE_GEYSER
-                    && (u.x - gx_fp).abs() < fp(64)
-                    && (u.y - gy_fp).abs() < fp(64)
-            });
-            if let Some(g_idx) = g {
-                self.units[g_idx].alive = true;
-                self.units[g_idx].resource_amount = saved_gas;
-            } else if let Ok(g_idx) =
-                self.spawn_px(0, uid::VESPENE_GEYSER, gx_fp / fp(1), gy_fp / fp(1))
-            {
-                self.units[g_idx].resource_amount = saved_gas;
-            }
+        // Destroying or cancelling a Refinery/Assimilator/Extractor restores
+        // the neutral Vespene Geyser underneath with remaining gas.
+        if is_gas_building(type_id) {
+            self.restore_geyser_at(gx_fp, gy_fp, saved_gas);
+        }
+        if let Some(cid) = parent_carrier
+            && let Some(c) = self.index_of(cid)
+            && self.units[c].alive
+        {
+            self.units[c].hangar = self.units[c].hangar.saturating_sub(1);
+        }
+        for int_idx in attached_interceptors {
+            self.kill_unit(int_idx);
         }
         // Destroying one Nydus Canal destroys its linked partner (`OpenBW kill_unit`).
         if is_nydus_canal_type(type_id)

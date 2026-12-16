@@ -244,7 +244,7 @@ impl World {
         let (all, any) = self.footprint_creep_ro(type_id, centre);
         if self.data.unit(type_id).requires_creep() {
             all
-        } else if !is_zerg_building(type_id) {
+        } else if !is_zerg_building(type_id) && !is_gas_building(type_id) {
             !any
         } else {
             true
@@ -265,13 +265,11 @@ impl World {
         })
     }
 
-    /// A Protoss building functions only inside a power field.  Nexus and
-    /// Pylon (the field providers) and the Assimilator are exempt.
+    /// A Protoss building functions only inside a power field when `units.dat`
+    /// sets `flag_requires_psionic_matrix`.
     pub fn building_powered(&self, i: usize) -> bool {
         let u = &self.units[i];
-        if !is_protoss_building(u.type_id)
-            || matches!(u.type_id, uid::NEXUS | uid::PYLON | uid::ASSIMILATOR)
-        {
+        if !self.data.unit(u.type_id).requires_psi() {
             return true;
         }
         self.has_power_px(u.owner, u.x / fp(1), u.y / fp(1))

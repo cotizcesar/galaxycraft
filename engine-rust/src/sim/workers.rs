@@ -139,12 +139,14 @@ impl World {
             return;
         }
         // Raw geysers require a completed Refinery/Assimilator/Extractor.
-        // The worker then gathers from that building, exactly as in the
-        // retail game.
+        // The worker then gathers from that building, or waits if our own
+        // extractor is still under construction on top of it.
         if self.units[ridx].type_id == uid::VESPENE_GEYSER {
             let (gx, gy) = (self.units[ridx].x, self.units[ridx].y);
+            let worker_owner = self.units[i].owner;
             let refinery = self.units.iter().position(|u| {
                 u.alive
+                    && u.owner == worker_owner
                     && u.completed
                     && is_gas_building(u.type_id)
                     && (u.x - gx).abs() < fp(64)
@@ -161,6 +163,12 @@ impl World {
             } else {
                 self.order_done(i);
             }
+            return;
+        }
+        if is_gas_building(self.units[ridx].type_id)
+            && (!self.units[ridx].completed || self.units[ridx].owner != self.units[i].owner)
+        {
+            self.order_done(i);
             return;
         }
         // Mining starts on contact: the units.dat boxes within
@@ -407,8 +415,7 @@ impl World {
             self.order_done(i);
             return;
         }
-        if is_protoss_building(unit_type)
-            && !matches!(unit_type, uid::NEXUS | uid::PYLON | uid::ASSIMILATOR)
+        if self.data.unit(unit_type).requires_psi()
             && !self.has_power_px(self.units[i].owner, pos.0, pos.1)
         {
             self.push_order_error(self.units[i].owner, SimError::Unpowered);
@@ -417,7 +424,12 @@ impl World {
         }
         let ty = self.data.unit(unit_type).clone();
         let pos_fp = (pos.0 * fp(1), pos.1 * fp(1));
-        if self.distance_to_point(i, pos_fp) > fp(64) {
+        let reach_px = if self.units[i].type_id == uid::PROBE {
+            if is_gas_building(unit_type) { 88 } else { 70 }
+        } else {
+            64
+        };
+        if self.distance_to_point(i, pos_fp) > fp(reach_px) {
             self.move_towards(i, pos, fp(32));
             return;
         }
@@ -453,6 +465,13 @@ impl World {
         self.units[bidx].build_total = build_ticks(ty.build_time);
         self.units[bidx].build_remaining = self.units[bidx].build_total;
         self.units[bidx].hp = (ty.hit_points_raw as i32 / 10).max(1);
+        if ty.has_shields {
+            self.units[bidx].shields = (fp(ty.shield_points as i32) / 10).max(1);
+        }
+        self.units[bidx].set_energy_fixed(0);
+        if is_gas_building(unit_type) {
+            self.claim_geyser_for(bidx);
+        }
         if worker_is_drone && is_zerg_building(unit_type) {
             // The Drone morphs into the structure without dying (`OpenBW
             // order_DroneBuild`: morph_unit / hide, not kill_unit, so deaths
@@ -475,6 +494,12 @@ impl World {
             self.units[bidx].builder = self.units[i].id;
             self.units[i].order = Order::Construct { building: bid };
             self.units[i].order_row = 33;
+        } else if self.units[i].type_id == uid::PROBE
+            && is_gas_building(unit_type)
+            && self.units[i].queue.is_empty()
+        {
+            let bid = self.units[bidx].id;
+            self.units[i].order = Order::Gather { resource: bid };
         } else {
             self.order_done(i);
         }

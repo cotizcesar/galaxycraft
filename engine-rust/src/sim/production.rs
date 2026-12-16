@@ -245,6 +245,17 @@ impl World {
     /// FACT (2026-11-06): the client used `find_build_spot` for the player
     /// too, which moved a depot ~96 px away from the click.
     pub fn placement_spot(&mut self, type_id: u16, cursor: (i32, i32)) -> Option<(i32, i32)> {
+        self.placement_spot_for(None, type_id, cursor)
+    }
+
+    /// [`Self::placement_spot`] checked for `owner` (`Some(player)` enforces
+    /// Pylon psi power for structures requiring a psionic matrix).
+    pub fn placement_spot_for(
+        &mut self,
+        owner: Option<u8>,
+        type_id: u16,
+        cursor: (i32, i32),
+    ) -> Option<(i32, i32)> {
         if is_gas_building(type_id) {
             let on_geyser = self.units.iter().any(|u| {
                 u.alive
@@ -253,7 +264,7 @@ impl World {
                     && (u.y / fp(1) - cursor.1).abs() <= 32
             });
             return on_geyser
-                .then(|| self.find_build_spot(type_id, cursor))
+                .then(|| self.find_build_spot_for(owner, type_id, cursor))
                 .flatten()
                 .filter(|g| (g.0 - cursor.0).abs() <= 64 && (g.1 - cursor.1).abs() <= 32);
         }
@@ -262,7 +273,7 @@ impl World {
         let left = ((cursor.0 - pw / 2) as f32 / 32.0).round() as i32 * 32;
         let top = ((cursor.1 - ph / 2) as f32 / 32.0).round() as i32 * 32;
         let centre = (left + pw / 2, top + ph / 2);
-        self.build_spot_search(None, type_id, centre, 1)
+        self.build_spot_search(owner, type_id, centre, 1)
     }
 
     /// Placement preview at `cursor`: (snapped centre, placement box size
@@ -293,6 +304,18 @@ impl World {
         cursor: (i32, i32),
         ignore: Option<u32>,
     ) -> ((i32, i32), (i32, i32), Vec<bool>) {
+        self.placement_tiles_for(None, type_id, cursor, ignore)
+    }
+
+    /// [`Self::placement_tiles`] checked for `owner` (`Some(player)` enforces
+    /// Pylon psi power for Protoss structures that require it).
+    pub fn placement_tiles_for(
+        &self,
+        owner: Option<u8>,
+        type_id: u16,
+        cursor: (i32, i32),
+        ignore: Option<u32>,
+    ) -> ((i32, i32), (i32, i32), Vec<bool>) {
         let ty = self.data.unit(type_id);
         let (pw, ph) = (ty.placement.x.max(32) as i32, ty.placement.y.max(32) as i32);
         let left = ((cursor.0 - pw / 2) as f32 / 32.0).round() as i32 * 32;
@@ -312,7 +335,10 @@ impl World {
             .collect();
         let mut tiles = Vec::new();
         let req_creep = ty.requires_creep();
-        let forbid_creep = !is_zerg_building(type_id);
+        let forbid_creep = !is_zerg_building(type_id) && !is_gas_building(type_id);
+        let psi_ok = owner.is_none_or(|o| {
+            !ty.requires_psi() || self.has_power_px(o, left + pw / 2, top + ph / 2)
+        });
         for ty_ in 0..ph / 32 {
             for tx in 0..pw / 32 {
                 let (x0, y0) = (left + tx * 32, top + ty_ * 32);
@@ -327,6 +353,7 @@ impl World {
                 let free = x0 >= 0
                     && y0 >= 0
                     && creep_ok
+                    && psi_ok
                     && self.terrain.footprint_buildable(x0, y0, x0 + 32, y0 + 32)
                     && !blockers
                         .iter()
@@ -404,8 +431,7 @@ impl World {
                 type_id,
                 uid::COMMAND_CENTER | uid::FACTORY | uid::STARPORT | uid::SCIENCE_FACILITY
             );
-        let need_power = is_protoss_building(type_id)
-            && !matches!(type_id, uid::NEXUS | uid::PYLON | uid::ASSIMILATOR);
+        let need_power = ty.requires_psi();
         // Cache the Pylon field and the blocking footprint list once instead
         // of rescanning every unit for each candidate position.
         let pylons: Vec<(i32, i32)> = if need_power {
@@ -873,10 +899,15 @@ impl World {
             self.units[b].order_row = 0;
         }
         let prev_hp = self.units[i].morph_prev_hp;
+        let saved_gas = self.units[i].resource_amount;
+        let (gx_fp, gy_fp) = (self.units[i].x, self.units[i].y);
         if let Some(partner_id) = self.units[i].nydus_exit.take()
             && let Some(p) = self.index_of(partner_id)
         {
             self.units[p].nydus_exit = None;
+        }
+        if is_gas_building(type_id) {
+            self.restore_geyser_at(gx_fp, gy_fp, saved_gas);
         }
         if is_zerg_building(type_id) && type_id != uid::NYDUS_CANAL {
             if let Ok(d) = self.spawn_px(owner, uid::DRONE, x, y)
@@ -1016,6 +1047,9 @@ impl World {
         if self.players[owner as usize].has_tech(tech_id) {
             return Err(SimError::MissingTech);
         }
+        if self.units[i].order != Order::Idle {
+            return Err(SimError::ProducerBusy);
+        }
         let t = self.tech_stats(tech_id).ok_or(SimError::BadUnit)?;
         {
             let p = &mut self.players[owner as usize];
@@ -1027,9 +1061,6 @@ impl World {
             }
             p.pay_minerals(t.mineral_cost as i32);
             p.pay_gas(t.gas_cost as i32);
-        }
-        if self.units[i].order != Order::Idle {
-            return Err(SimError::ProducerBusy);
         }
         self.units[i].build_remaining = research_ticks(t.research_time);
         self.units[i].build_total = self.units[i].build_remaining;
@@ -1168,20 +1199,28 @@ impl World {
             }
         }
         if self.units[i].build_remaining > 0 {
+            let step = self.build_step(self.units[i].owner);
+            let ty_cur = self.data.unit(self.units[i].type_id);
             if self.units[i].morph_to.is_none()
-                && self.data.unit(self.units[i].type_id).is_building()
+                && ty_cur.is_building()
                 && self.units[i].build_total > 0
             {
-                let max = self.data.unit(self.units[i].type_id).hit_points_raw as i32;
-                let gain = (max - max / 10) / self.units[i].build_total;
-                self.units[i].hp = (self.units[i].hp + gain.max(1)).min(max);
+                let max = ty_cur.hit_points_raw as i32;
+                let gain = ((max - max / 10) / self.units[i].build_total).max(1) * step;
+                self.units[i].hp = (self.units[i].hp + gain).min(max);
+                if ty_cur.has_shields {
+                    let max_s = fp(ty_cur.shield_points as i32);
+                    let s_gain = ((max_s - max_s / 10) / self.units[i].build_total).max(1) * step;
+                    self.units[i].shields = (self.units[i].shields + s_gain).min(max_s);
+                }
             }
-            self.units[i].build_remaining -= self.build_step(self.units[i].owner);
+            self.units[i].build_remaining -= step;
             if self.units[i].build_remaining <= 0 {
                 let prev_type = self.units[i].type_id;
                 let parent = self.units[i].connected_unit;
                 let owner = self.units[i].owner as usize;
                 let (ux, uy) = (self.units[i].x / fp(1), self.units[i].y / fp(1));
+                let was_damaged = self.units[i].last_damaged > 0;
                 if let Some(target) = self.units[i].morph_to.take() {
                     let target_is_building = self.data.unit(target).is_building();
                     if target_is_building {
@@ -1237,29 +1276,14 @@ impl World {
                 }
                 self.units[i].morph_prev_hp = 0;
                 let ty = self.data.unit(self.units[i].type_id).clone();
-                if ty.has_shields {
+                if ty.has_shields && !was_damaged {
                     self.units[i].shields = fp(ty.shield_points as i32);
                 }
                 if is_creep_source(self.units[i].type_id) {
                     self.creep_dirty = true;
                 }
-                // A completed Refinery/Assimilator/Extractor takes over the
-                // geyser underneath it: the gas pool moves to the building
-                // and the geyser is hidden.
                 if is_gas_building(self.units[i].type_id) {
-                    let (bx, by) = (self.units[i].x, self.units[i].y);
-                    let geyser = self.units.iter().position(|u| {
-                        u.alive
-                            && u.type_id == uid::VESPENE_GEYSER
-                            && (u.x - bx).abs() < fp(64)
-                            && (u.y - by).abs() < fp(64)
-                    });
-                    if let Some(g) = geyser {
-                        let pool = self.units[g].resource_amount;
-                        self.units[i].resource_amount = if pool > 0 { pool } else { GAS_CAPACITY };
-                        self.units[g].resource_amount = 0;
-                        self.units[g].alive = false;
-                    }
+                    self.claim_geyser_for(i);
                 }
             }
         }
@@ -1274,6 +1298,7 @@ impl World {
         if !self.building_powered(i) {
             return;
         }
+        self.tick_hangar_production(i);
         if self.units[i].order == Order::Idle && !self.units[i].production.is_empty() {
             self.start_next_production(i);
         }
@@ -1356,23 +1381,29 @@ impl World {
 
     pub(super) fn build_hangar_unit_unrecorded(&mut self, unit_id: u32) -> Result<(), SimError> {
         let i = self.index_of(unit_id).ok_or(SimError::BadUnit)?;
+        if !self.units[i].alive || !self.units[i].completed || self.units[i].status.hallucination {
+            return Err(SimError::Unsupported);
+        }
         let owner = self.units[i].owner;
         let type_id = self.units[i].type_id;
-        let (child, cost) = match type_id {
-            uid::CARRIER => (uid::INTERCEPTOR, 15),
-            uid::REAVER => (uid::SCARAB, 15),
+        let (child, cost, raw_time) = match type_id {
+            uid::CARRIER | 82 => (uid::INTERCEPTOR, 25, INTERCEPTOR_BUILD_TICKS),
+            uid::REAVER | 81 => (uid::SCARAB, 15, SCARAB_BUILD_TICKS),
             _ => return Err(SimError::Unsupported),
         };
         let max = self.hangar_capacity(i);
-        if self.units[i].hangar >= max {
+        if (self.units[i].hangar as usize) + self.units[i].hangar_queue.len() >= max as usize {
             return Err(SimError::QueueFull);
         }
         if self.players[owner as usize].minerals < cost {
             return Err(SimError::NotEnoughMinerals);
         }
         self.players[owner as usize].pay_minerals(cost);
-        self.units[i].hangar += 1;
-        let _ = child;
+        let was_empty = self.units[i].hangar_queue.is_empty();
+        self.units[i].hangar_queue.push_back(child);
+        if was_empty {
+            self.units[i].hangar_timer = build_ticks(raw_time as u16);
+        }
         Ok(())
     }
 
@@ -1387,6 +1418,7 @@ impl World {
                     CARRIER_HANGAR
                 }
             }
+            82 => 8,
             uid::REAVER => {
                 if self.players[owner].upgrade_level(upgrade::REAVER_CAPACITY) > 0 {
                     10
@@ -1394,6 +1426,7 @@ impl World {
                     REAVER_HANGAR
                 }
             }
+            81 => 10,
             _ => 0,
         }
     }

@@ -188,6 +188,11 @@ impl UnitType {
         self.flags & 0x0002_0000 != 0
     }
 
+    /// `units.dat` flag 0x80000: structure requires a Pylon's Psi matrix.
+    pub fn requires_psi(&self) -> bool {
+        self.flags & 0x0008_0000 != 0
+    }
+
     /// `units.dat` flag 0x400: morphing an egg produces two units
     /// (`OpenBW ut_two_units_in_one_egg`: Zergling and Scourge).
     pub fn two_units_in_one_egg(&self) -> bool {

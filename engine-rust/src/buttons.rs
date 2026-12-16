@@ -64,10 +64,22 @@ pub enum Cond {
     Cloak,
     /// `0x780900` / `0x7809d0`: Decloak, while the unit is cloaked.
     Decloak,
-    /// `0x781030` / `0x781050`: Archon Warp (two High Templars).
+    /// `0x781030`: Archon Warp (tech 23) or Dark Archon Meld (tech 28).
+    MergeTemplar,
+    /// `0x781050`: Archon Warp (two High Templars).
     MergeArchon,
     /// `0x781090`: Dark Archon Meld (two Dark Templars).
     MergeDarkArchon,
+    /// `0x7805a0`: only when the unit can attack (hides Attack on Shuttle/Observer).
+    CanAttack,
+    /// `0x7805e0`: Protoss powered building condition (Photon Cannon).
+    PoweredBuilding,
+    /// `0x780fb0`: Carrier Attack (disabled when empty).
+    CarrierAttack,
+    /// `0x780ff0`: Reaver Attack (disabled when empty).
+    ReaverAttack,
+    /// `0x780b30`: Shield Battery Recharge Shields.
+    RechargeShields,
     /// `0x780cd0` / `0x780d00` / `0x780e70`: only while not burrowed.
     NotBurrowed,
     /// `0x780d60`: Drone Gather (not burrowed and not carrying).
@@ -104,16 +116,23 @@ impl Cond {
             0x780ba0 => Cond::LiftOff,
             0x780be0 => Cond::Burrow,
             0x780c50 => Cond::Unburrow,
-            0x781320 => Cond::Carrying,
-            0x7812d0 => Cond::NotCarrying,
-            0x781440 => Cond::AdvancedBuild,
+            0x781320 | 0x780770 => Cond::Carrying,
+            0x7812d0 | 0x780730 => Cond::NotCarrying,
+            0x781440 | 0x7811a0 => Cond::AdvancedBuild,
+            0x7810d0 => Cond::Always,
+            0x7805a0 => Cond::CanAttack,
+            0x7805e0 => Cond::PoweredBuilding,
+            0x780fb0 => Cond::CarrierAttack,
+            0x780ff0 => Cond::ReaverAttack,
+            0x780b30 => Cond::RechargeShields,
             0x7807b0 => Cond::Load,
             0x7807f0 => Cond::Unload,
             0x7804d0 => Cond::Hangar,
             0x780b10 => Cond::Nuke,
             0x7808a0 | 0x780960 => Cond::Cloak,
             0x780900 | 0x7809d0 => Cond::Decloak,
-            0x781030 | 0x781050 => Cond::MergeArchon,
+            0x781030 => Cond::MergeTemplar,
+            0x781050 => Cond::MergeArchon,
             0x781090 => Cond::MergeDarkArchon,
             0x780cd0 | 0x780d00 | 0x780e70 => Cond::NotBurrowed,
             0x780d60 => Cond::NotBurrowedNotCarrying,
@@ -445,7 +464,18 @@ pub fn state(world: &World, unit: &SimUnit, b: &Button) -> Option<ButtonState> {
                 || player.upgrade_level(crate::ids::upgrade::VENTRAL_SACS) > 0;
             on(can_overlord && !unit.cargo.is_empty())
         }
-        Cond::Hangar => on(true),
+        Cond::Hangar => {
+            if unit.status.hallucination {
+                None
+            } else if world.index_of(unit.id).is_some_and(|i| {
+                (unit.hangar as usize) + unit.hangar_queue.len()
+                    >= world.hangar_capacity(i) as usize
+            }) {
+                Some(ButtonState::Disabled)
+            } else {
+                Some(ButtonState::Enabled)
+            }
+        }
         Cond::Nuke => on(world.units.iter().any(|u| {
             u.alive
                 && u.completed
@@ -459,8 +489,48 @@ pub fn state(world: &World, unit: &SimUnit, b: &Button) -> Option<ButtonState> {
             && (player.has_tech(b.cond_var as u8)
                 || world.data.unit(unit.type_id).flags & 0x40 != 0)),
         Cond::Decloak => on(unit.status.cloaked),
-        Cond::MergeArchon => on(unit.type_id == crate::ids::unit::HIGH_TEMPLAR),
-        Cond::MergeDarkArchon => on(unit.type_id == crate::ids::unit::DARK_TEMPLAR),
+        Cond::MergeTemplar => {
+            if unit.status.hallucination {
+                None
+            } else if b.cond_var == crate::ids::tech::ARCHON_WARP as u16 {
+                on(unit.type_id == crate::ids::unit::HIGH_TEMPLAR)
+            } else {
+                on(unit.type_id == crate::ids::unit::DARK_TEMPLAR)
+            }
+        }
+        Cond::MergeArchon => {
+            on(!unit.status.hallucination && unit.type_id == crate::ids::unit::HIGH_TEMPLAR)
+        }
+        Cond::MergeDarkArchon => {
+            on(!unit.status.hallucination && unit.type_id == crate::ids::unit::DARK_TEMPLAR)
+        }
+        Cond::CanAttack => {
+            let ty = world.data.unit(unit.type_id);
+            let can = world.data.ground_weapon(ty).is_some()
+                || world.data.air_weapon(ty).is_some()
+                || crate::sim::is_carrier_reaver_family(unit.type_id);
+            on(can)
+        }
+        Cond::PoweredBuilding | Cond::RechargeShields => on(world
+            .index_of(unit.id)
+            .is_none_or(|i| world.building_powered(i))),
+        Cond::CarrierAttack => {
+            let has_out = world.units.iter().any(|o| {
+                o.alive
+                    && o.type_id == crate::ids::unit::INTERCEPTOR
+                    && o.connected_unit == Some(unit.id)
+            });
+            Some(if unit.hangar > 0 || has_out {
+                ButtonState::Enabled
+            } else {
+                ButtonState::Disabled
+            })
+        }
+        Cond::ReaverAttack => Some(if unit.hangar > 0 {
+            ButtonState::Enabled
+        } else {
+            ButtonState::Disabled
+        }),
     }
 }
 

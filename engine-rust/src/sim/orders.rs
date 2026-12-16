@@ -382,7 +382,12 @@ impl World {
         {
             return;
         }
-        // OpenBW `unit_is_immovable_attacker`: a burrowed Lurker attacks
+        if matches!(order, Order::AttackUnit { .. } | Order::AttackMove { .. })
+            && self.data.unit(self.units[i].type_id).is_building()
+            && (!self.units[i].completed || !self.building_powered(i))
+        {
+            return;
+        }
         // in place (its target if in range, else whatever it acquires).
         if self.units[i].status.burrowed
             && self.units[i].type_id == uid::LURKER
@@ -430,7 +435,7 @@ impl World {
                 }
                 if think && let Some(target) = self.acquire_target(i) {
                     self.units[i].resume_order = Some(Order::AttackMove { pos });
-                    if self.units[i].type_id == uid::CARRIER {
+                    if matches!(self.units[i].type_id, uid::CARRIER | 82) {
                         self.units[i].special_cooldown = 0x3c;
                     }
                     self.units[i].order = Order::AttackUnit { target };
@@ -647,9 +652,12 @@ impl World {
         let ty = self.data.unit(self.units[i].type_id).clone();
         if ty.is_building() {
             // Defensive buildings (Missile Turret, Photon Cannon, Sunken and
-            // Spore Colony) acquire and fire while stationary; economic
-            // buildings have no weapon and stay idle.
-            if let Some(target) = self.acquire_target(i) {
+            // Spore Colony) acquire and fire while complete and powered;
+            // economic buildings have no weapon and stay idle.
+            if self.units[i].completed
+                && self.building_powered(i)
+                && let Some(target) = self.acquire_target(i)
+            {
                 self.attack_target_no_move(i, target);
             }
             return;

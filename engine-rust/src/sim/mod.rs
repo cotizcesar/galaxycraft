@@ -555,6 +555,7 @@ pub struct Status {
     pub status_mask_123: u8,
     pub optical_flare_ticks: i32,
     pub cloaked: bool,
+    pub passively_cloaked: bool,
     pub burrowed: bool,
     pub sieged: bool,
     /// Scanner Sweep / detector reveal timer.
@@ -836,6 +837,22 @@ pub enum SpellCueKind {
     OpticalFlareCast,
     /// Optical Flare blinded the unit.
     OpticalFlareHit,
+    /// Shields absorbed damage (`thingy\pshield.grp` overlay).
+    ShieldHit,
+    /// Shield Battery recharged shields (`thingy\pbaGlow` / recharge cue).
+    RechargeShields,
+    /// Stasis Field froze the target (`thingy\stasis`).
+    StasisHit,
+    /// Maelstrom stunned the organic target (`thingy\MaelHit.grp`).
+    MaelstromHit,
+    /// Feedback drained energy and damaged the target.
+    FeedbackHit,
+    /// Mind Control captured the target (`thingy\halmind.grp`).
+    MindControlHit,
+    /// Recall warped the target (`thingy\recall.grp`).
+    RecallWarp,
+    /// Hallucination created illusions (`thingy\halluc`).
+    HallucinationCast,
 }
 
 /// One spell event for the renderer (see [`World::spell_cues`]).
@@ -1000,6 +1017,8 @@ pub struct SimUnit {
     /// Interceptors (Carrier) or scarabs (Reaver) currently in the hangar.
     pub hangar: u8,
     pub hangar_capacity: u8,
+    pub hangar_queue: VecDeque<u16>,
+    pub hangar_timer: i32,
     /// Personal weapon cooldown used by carriers and reavers, whose attack is
     /// driven by a launched unit rather than a normal weapon row.
     pub special_cooldown: i32,
@@ -1610,7 +1629,11 @@ impl SimUnit {
     /// (0 = none, 2 = fully cloaked).  Rust cloaks atomically, so there is
     /// no intermediate 1.
     pub fn cloak_state(&self) -> u8 {
-        if self.status.cloaked { 2 } else { 0 }
+        if self.status.cloaked || self.status.passively_cloaked {
+            2
+        } else {
+            0
+        }
     }
 
     /// `0x005b3a00`: true when the unit is neither hidden (transport/mine
@@ -2005,8 +2028,8 @@ pub use spells::can_burrow;
 
 fn default_hangar_capacity(type_id: u16) -> u8 {
     match type_id {
-        uid::CARRIER => CARRIER_HANGAR,
-        uid::REAVER => REAVER_HANGAR,
+        uid::CARRIER | 82 => CARRIER_HANGAR,
+        uid::REAVER | 81 => REAVER_HANGAR,
         // The Vulture's three Spider Mines reuse the hangar counter (19 =
         // Jim Raynor's Vulture).
         uid::VULTURE | 19 => 3,
@@ -2297,33 +2320,10 @@ fn requirement_equivalent(required: u16, actual: u16) -> bool {
         )
 }
 
-/// Source building for each Zerg building morph.
-/// The Pylon psi field: 16 x 10 tiles around the Pylon, rounded at the
-/// corners.  INFERENCE: this is the field table BWAPI documents for the
-/// retail game (`bPsiFieldMask`), indexed by the tile offset of the point
-/// from the Pylon (C-style truncating division), not measured here.
-pub const PSI_FIELD: [[bool; 16]; 10] = {
-    const O: bool = false;
-    const X: bool = true;
-    [
-        [O, O, O, O, O, X, X, X, X, X, X, O, O, O, O, O],
-        [O, O, X, X, X, X, X, X, X, X, X, X, X, X, O, O],
-        [O, X, X, X, X, X, X, X, X, X, X, X, X, X, X, O],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [O, X, X, X, X, X, X, X, X, X, X, X, X, X, X, O],
-        [O, O, X, X, X, X, X, X, X, X, X, X, X, X, O, O],
-        [O, O, O, O, O, X, X, X, X, X, X, O, O, O, O, O],
-    ]
+pub use protoss::{
+    ARCHON_MERGE_TICKS, INTERCEPTOR_BUILD_TICKS, PSI_FIELD, SCARAB_BUILD_TICKS,
+    SCARAB_LIFETIME_TICKS, psi_field_covers,
 };
-
-/// Whether a point `(dx, dy)` px from a Pylon's centre is in its field.
-pub fn psi_field_covers(dx: i32, dy: i32) -> bool {
-    let (col, row) = (dx / 32 + 8, dy / 32 + 5);
-    (0..16).contains(&col) && (0..10).contains(&row) && PSI_FIELD[row as usize][col as usize]
-}
 
 pub fn building_morph_source(target: u16) -> Option<u16> {
     Some(match target {
@@ -2460,7 +2460,6 @@ fn spell_range(spell: Spell) -> i32 {
         | Spell::Plague
         | Spell::Ensnare
         | Spell::DisruptionWeb
-        | Spell::Recall
         | Spell::OpticalFlare
         | Spell::Restoration
         | Spell::Healing
@@ -2472,6 +2471,7 @@ fn spell_range(spell: Spell) -> i32 {
         | Spell::YamatoGun
         | Spell::Lockdown
         | Spell::Hallucination => 9,
+        Spell::Recall => return i32::MAX / 2,
         // OpenBW `order_CastDefensiveMatrix`: the Science Vessel casts it
         // from its sight range (10 tiles).
         Spell::DefensiveMatrix => 10,
@@ -2541,6 +2541,7 @@ mod lift;
 mod movement;
 mod nuke;
 mod orders;
+mod protoss;
 mod zerg;
 use lift::{addon_parent, can_lift_building, placement_rect};
 mod production;

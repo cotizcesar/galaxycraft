@@ -1532,19 +1532,14 @@ fn queue_order_uses_can_be_queued_not_highlight() {
 fn carrier_attack_waits_for_the_60_tick_launch_phase() {
     let mut w = open_world();
     let carrier = w.spawn(0, uid::CARRIER, 320, 320).unwrap();
-    w.players[0].minerals = 1000;
-    w.build_hangar_unit(w.units[carrier].id).unwrap();
+    w.units[carrier].hangar = 1;
     let enemy = w.spawn(1, uid::MARINE, 480, 320).unwrap();
     let start = w.units[enemy].hp;
     w.issue_order_id(w.units[carrier].id, 20, Some(w.units[enemy].id), None)
         .unwrap();
-    for _ in 0..59 {
-        w.step();
-    }
+    (0..59).for_each(|_| w.step());
     assert_eq!(w.units[enemy].hp, start, "launch phase is still running");
-    for _ in 0..15 {
-        w.step();
-    }
+    (0..15).for_each(|_| w.step());
     assert!(
         w.units[enemy].hp < start,
         "the interceptor launches after CUnit+0x55 reaches zero"
@@ -1587,6 +1582,7 @@ fn carrier_launches_interceptors_from_its_hangar() {
     let carrier = w.spawn(0, uid::CARRIER, 320, 320).unwrap();
     w.players[0].minerals = 1000;
     w.build_hangar_unit(w.units[carrier].id).unwrap();
+    (0..300).for_each(|_| w.step());
     assert_eq!(w.units[carrier].hangar, 1);
     let enemy = w.spawn(1, uid::MARINE, 480, 320).unwrap();
     let start = w.units[enemy].hp;
@@ -3586,6 +3582,8 @@ fn status_bits_18_19_and_pointer_100_are_exact() {
 #[test]
 fn shield_battery_marks_the_target_for_one_tick() {
     let mut w = open_world();
+    let pylon = w.spawn(0, uid::PYLON, 288, 320).unwrap();
+    w.units[pylon].completed = true;
     let battery = w.spawn(0, uid::SHIELD_BATTERY, 320, 320).unwrap();
     let zealot = w.spawn(0, uid::ZEALOT, 360, 320).unwrap();
     w.units[battery].completed = true;
@@ -3720,7 +3718,6 @@ fn destroyed_nuclear_silo_drops_its_missile_and_parent_link() {
     assert!(!w.units[silo].nuke_ready);
     assert_eq!(w.units[cc].addon, None);
 }
-
 #[test]
 fn field_091_clears_like_the_retail_initializer() {
     let mut w = open_world();

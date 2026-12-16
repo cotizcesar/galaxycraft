@@ -469,14 +469,15 @@ impl World {
             || s.stasis_ticks > 0
             || s.plague_ticks > 0
             || s.acid_spores > 0;
-        if (target.status.cloaked || target.status.burrowed)
+        let cloaked = target.status.cloaked || target.status.passively_cloaked;
+        if (cloaked || target.status.burrowed)
             && afflicted
             && (!self.fog_of_war
                 || self.is_visible_to(observer_owner, target.x / 256, target.y / 256))
         {
             return true;
         }
-        if !target.status.cloaked && !target.status.burrowed {
+        if !cloaked && !target.status.burrowed {
             return !self.fog_of_war
                 || self.is_visible_to(observer_owner, target.x / 256, target.y / 256);
         }
@@ -495,6 +496,7 @@ impl World {
             // disabled (Lockdown, Stasis, Maelstrom) and not blinded.
             if !dty.is_detector()
                 || !detector.completed
+                || !self.building_powered(didx)
                 || detector.status.hallucination
                 || detector.status.optical_flare_ticks > 0
                 || detector.status.lockdown_ticks > 0

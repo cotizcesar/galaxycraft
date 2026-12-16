@@ -1326,6 +1326,7 @@ fn nydus_canal_teleports_to_the_paired_canal() {
 #[test]
 fn shield_battery_converts_energy_into_two_shields_per_point() {
     let mut world = World::new(Arc::new(data()), Terrain::open(32, 32), 2);
+    let _pylon = world.spawn_px(0, uid::PYLON, 96, 128).unwrap();
     let battery = world.spawn_px(0, uid::SHIELD_BATTERY, 128, 128).unwrap();
     let zealot = world.spawn_px(0, uid::ZEALOT, 140, 128).unwrap();
     let b_id = world.units[battery].id;

@@ -69,6 +69,9 @@ impl World {
         self.advance_recalls();
         self.update_pending_hits();
         self.update_projectiles();
+        self.update_hangar_units();
+        self.update_arbiter_cloak();
+        self.update_disruption_webs();
         self.advance_nuke_strikes();
         self.update_larva();
         self.update_vision();
@@ -95,8 +98,22 @@ impl World {
     pub(super) fn update_timers(&mut self, i: usize) {
         let ty = self.data.unit(self.units[i].type_id).clone();
         if self.units[i].status.stasis_ticks > 0 {
-            // Stasis freezes the unit; its own timer still runs on the
-            // recovered eighth-tick status cadence.
+            // Stasis freezes the unit, while shields & completed energy still
+            // recharge (`OpenBW update_unit_values`); its timer ticks every 8th
+            // step.
+            if ty.has_shields && (!ty.is_building() || self.units[i].completed) {
+                let max = fp(ty.shield_points as i32);
+                if self.units[i].shields < max {
+                    self.units[i].shields =
+                        (self.units[i].shields + SHIELD_REGEN_PER_TICK).min(max);
+                }
+            }
+            if ty.flags & 0x0020_0000 != 0
+                && self.units[i].completed
+                && !self.units[i].status.hallucination
+            {
+                self.units[i].add_energy_fixed(ENERGY_REGEN_PER_TICK);
+            }
             if self.tick.is_multiple_of(ACID_SPORE_UPDATE_INTERVAL) {
                 self.units[i].status.stasis_ticks -= 1;
             }
@@ -110,7 +127,7 @@ impl World {
         self.units[i].tick_timer_087();
         // `0x005d91e0`: the recharge flag only survives the tick that set it.
         self.units[i].shield_recharged = false;
-        if ty.has_shields {
+        if ty.has_shields && (!ty.is_building() || self.units[i].completed) {
             let max = fp(ty.shield_points as i32);
             if self.units[i].shields < max {
                 self.units[i].shields = (self.units[i].shields + SHIELD_REGEN_PER_TICK).min(max);
@@ -146,7 +163,10 @@ impl World {
             self.kill_unit(i);
             return;
         }
-        if ty.flags & 0x0020_0000 != 0 {
+        if ty.flags & 0x0020_0000 != 0
+            && self.units[i].completed
+            && !self.units[i].status.hallucination
+        {
             // Personal cloaking drains 10 (Ghost) or 13 (Wraith) energy in
             // 1/256 points per tick and suppresses the +8 regeneration, for
             // the documented net 18/256 and 21/256.  Every other energy user
@@ -196,9 +216,9 @@ impl World {
                 s.maelstrom_ticks = (s.maelstrom_ticks - 1).max(0);
             }
             s.stim_ticks = (s.stim_ticks - 1).max(0);
-            s.psi_storm_guard = s.psi_storm_guard.saturating_sub(1);
             s.disruption_ticks = (s.disruption_ticks - 1).max(0);
             s.revealed_ticks = (s.revealed_ticks - 1).max(0);
+            s.psi_storm_guard = s.psi_storm_guard.saturating_sub(1);
             (irradiate_due, plague_due, matrix_expired)
         };
         if let Some(absorbed) = matrix_expired {
@@ -304,7 +324,10 @@ impl World {
                 self.units[i].hp = (self.units[i].hp + ZERG_REGEN_PER_TICK).min(max);
             }
         }
-        if ty.flags & 0x0020_0000 != 0 {
+        if ty.flags & 0x0020_0000 != 0
+            && self.units[i].completed
+            && !self.units[i].status.hallucination
+        {
             self.units[i].add_energy_fixed(ENERGY_REGEN_PER_TICK);
         }
         if self.tick.is_multiple_of(ACID_SPORE_UPDATE_INTERVAL) {

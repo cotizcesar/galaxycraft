@@ -18,6 +18,9 @@
 
 use std::collections::HashMap;
 
+#[path = "unit_anim_spells.rs"]
+mod unit_anim_spells;
+
 use crate::data::GameData;
 use crate::iscript::{AnimContext, AnimEvent, AnimState};
 use crate::sim::{Order, World};
@@ -548,7 +551,6 @@ impl Animator {
     /// Spell effects and sounds: the cues the simulation queued since the
     /// last step, and the overlays that last as long as a state does.
     fn step_spells(&mut self, world: &World) {
-        use crate::sim::SpellCueKind as K;
         let data = &*world.data;
         let mut rng = self.rng ^ 0x5bd1_e995;
         // New cues (at most the ones the world still keeps).
@@ -561,20 +563,8 @@ impl Animator {
                 continue;
             };
             let (x, y) = (u.x / 256, u.y / 256);
-            let slot = size_slot(data, u.type_id);
-            let (image, sound) = match cue.kind {
-                K::Stim => {
-                    rng = rng.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-                    (None, Some(STIM_SOUNDS[(rng >> 16) as usize % 2]))
-                }
-                K::LockdownHit => (None, None),
-                K::Restoration => (Some(RESTORATION_IMAGE + slot), Some(RESTORATION_SOUND)),
-                K::OpticalFlareCast => (None, Some(OPTICAL_FLARE_CAST_SOUND)),
-                K::OpticalFlareHit => (
-                    Some(OPTICAL_FLARE_HIT_IMAGE + slot),
-                    Some(OPTICAL_FLARE_HIT_SOUND),
-                ),
-            };
+            let (image, sound) =
+                unit_anim_spells::spell_cue_effect(data, &mut rng, cue.kind, u.type_id);
             if let Some(id) = sound {
                 self.sounds.push((id, x, y));
             }
@@ -593,44 +583,8 @@ impl Animator {
                 });
             }
         }
-        // Lasting overlays: the Lockdown field on a disabled unit, the Heal
-        // glow on a patient a Medic is working on.
         let mut wanted: Vec<(u32, u16)> = Vec::new();
-        for (i, u) in world.units.iter().enumerate().filter(|(_, u)| u.alive) {
-            if u.status.lockdown_ticks > 0 {
-                wanted.push((u.id, LOCKDOWN_FIELD_IMAGE + size_slot(data, u.type_id)));
-            }
-            // Defensive Matrix shell and Irradiate cloud, while they last.
-            if u.status.matrix_ticks > 0 {
-                let slot = size_slot(data, u.type_id);
-                wanted.push((u.id, MATRIX_FRONT_IMAGE + slot));
-                wanted.push((u.id, MATRIX_BACK_IMAGE + slot));
-            }
-            if u.status.irradiate_ticks > 0 {
-                wanted.push((u.id, IRRADIATE_IMAGE + size_slot(data, u.type_id)));
-            }
-            if u.status.ensnare_ticks > 0 {
-                wanted.push((u.id, ENSNARE_OVERLAY_IMAGE + size_slot(data, u.type_id)));
-            }
-            if u.status.plague_ticks > 0 {
-                wanted.push((u.id, PLAGUE_OVERLAY_IMAGE + size_slot(data, u.type_id)));
-            }
-            if u.status.acid_spores > 0 {
-                let stack = (u.status.acid_spores as u16 / 2).min(3);
-                wanted.push((
-                    u.id,
-                    ACID_SPORES_OVERLAY_IMAGE + 4 * size_slot(data, u.type_id) + stack,
-                ));
-            }
-            if world.medic_is_healing(i)
-                && let Some(p) = u.target.and_then(|t| world.unit(t))
-            {
-                let key = (p.id, HEAL_IMAGE + size_slot(data, p.type_id));
-                if !wanted.contains(&key) {
-                    wanted.push(key);
-                }
-            }
-        }
+        unit_anim_spells::collect_status_overlays(world, data, &mut wanted);
         self.status.retain(|k, t| {
             wanted.contains(k)
                 || (!(ACID_SPORES_OVERLAY_IMAGE..ACID_SPORES_OVERLAY_IMAGE + 12).contains(&k.1)
@@ -786,15 +740,17 @@ impl Animator {
         let working: Vec<u32> = world
             .units
             .iter()
-            .filter(|u| {
+            .enumerate()
+            .filter(|(i, u)| {
                 u.alive
                     && u.completed
                     && !u.lifted
+                    && world.building_powered(*i)
                     && data.unit(u.type_id).is_building()
                     && (!u.production.is_empty()
                         || matches!(u.order, Order::Research { .. } | Order::Upgrade { .. }))
             })
-            .map(|u| u.id)
+            .map(|(_, u)| u.id)
             .collect();
         self.work.retain(|id, _| working.contains(id));
         for id in working {

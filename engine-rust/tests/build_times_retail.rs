@@ -44,7 +44,7 @@ fn every_building_trained_unit_takes_its_units_dat_build_time() {
         }
         let p = w.spawn_px(0, info.producer, 400, 400).unwrap();
         // Power for Protoss producers.
-        if let Ok(py) = w.spawn_px(0, uid::PYLON, 400, 560) {
+        if let Ok(py) = w.spawn_px(0, uid::PYLON, 400, 500) {
             w.units[py].completed = true;
         }
         w.units[p].completed = true;
@@ -100,7 +100,7 @@ fn research_frames(
     w.players[0].cheats.build_anything = true;
     let b = w.spawn_px(0, building, 400, 400).ok()?;
     w.units[b].completed = true;
-    if let Ok(py) = w.spawn_px(0, uid::PYLON, 400, 560) {
+    if let Ok(py) = w.spawn_px(0, uid::PYLON, 400, 500) {
         w.units[py].completed = true;
     }
     let bid = w.units[b].id;

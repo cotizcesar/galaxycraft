@@ -565,4 +565,79 @@ Measured against retail StarCraft 1.23.10 data (`units.dat`, `weapons.dat`,
   137..=148), and `voice::folder_for` maps `Infested Terran` (`zerg/avenger`)
   and Zerg heroes (`48, 49, 51..=57, 104`).
 
+## Unit by unit: Protoss (units and buildings)
+
+Measured against retail StarCraft 1.23.10 data (`units.dat`, `weapons.dat`,
+`upgrades.dat`, `techdata.dat`, `images.dat`, `sfxdata.tbl`), button sets,
+and OpenBW rules (`tests/protoss_units_retail.rs`,
+`tests/protoss_buildings_retail.rs`):
+
+- **Pylon psi matrix & power.**  `UnitType::requires_psi` reads
+  `units.dat` flag bit `0x0008_0000` (`Nexus`, `Pylon`, `Assimilator`, and
+  `Stasis Cell` exempt; all other Protoss structures require power).
+  `psi_field_covers` uses the symmetric 16 x 10 OpenBW Pylon mask around
+  origin tiles; `placement_spot_for` and `placement_tiles_for` enforce Pylon
+  coverage in both simulation and UI build previews.  Unpowered structures
+  halt unit production, hangar queues, research/upgrades, `IsWorking`
+  animations, `Photon Cannon` firing/acquisition, detector vision, and
+  `Shield Battery` recharges (resuming seamlessly once a Pylon completes).
+- **Assimilator, warp-in, & tech tree.**  `Assimilator` is buildable on
+  Zerg creep (`placement_creep_ok_ro` and `placement_tiles_for`), uses
+  Probe 88 px reach (70 px for other Protoss structures), starts warp-in at
+  10% HP and 10% shields with 0 energy, auto-transitions an unqueued Probe
+  to `Order::Gather`, claims overlapping `Vespene Geyser` pools, and
+  restores neutral player-11 geysers with preserved gas on both
+  cancellation and destruction (completed or incomplete).  Warp-in grows
+  HP and shields proportionally and preserves damage (`last_damaged > 0`) on
+  completion.  `upgrade_level_requirement` gates `Plasma Shields` L2/L3 on
+  `Cybernetics Core` and Protoss Air Weapons/Armor on `Fleet Beacon`;
+  `research_unrecorded` validates `Order::Idle` before spending resources.
+- **Protoss units, heroes, & hangars.**  `Zealot` `Leg Enhancements` boosts
+  speed; `Dragoon` `Singularity Charge` adds +64 px to both weapon range
+  and acquisition range, and hero `Fenix (Dragoon)` (`78`) gets the +64 px
+  bonus while melee `Zeratul` (`75`) gets none.  `Carrier` and
+  `Gantrithor` (`82`, cap 8) queue real `uid::INTERCEPTOR` units at 25
+  minerals / 300 ticks (cap 4 -> 8 via `Carrier Capacity`), deploy real
+  Interceptors with a 10-tile leash and shield-recall behavior, decrement
+  parent hangar on Interceptor loss, and destroy attached Interceptors on
+  Carrier death.  `Reaver` and `Warbringer` (`81`, cap 10) queue real
+  ground-only `uid::SCARAB` units at 15 minerals / 105 ticks (cap 5 -> 10
+  via `Reaver Capacity`, 90-tick lifetime).  `Shuttle` rejects hallucination
+  passengers and imposes a >= 30-tick cooldown on unloaded `Reaver`s.
+- **Protoss spells & Shield Battery.**  `Arbiter` and `Danimoth` (`86`)
+  maintain a 160 px passive cloak field (`Status::passively_cloaked`) for
+  completed friendly non-building, non-hallucination, non-Arbiter units;
+  `vision.rs` and `sc_view` hide/render passively cloaked units identically
+  to active cloak.  `Stasis Field` (`+-48 px` box) skips
+  buildings/burrowed/transported/invincible units, kills hallucinations,
+  cancels active Ghost nukes, preserves shield and completed energy regen,
+  and blocks all damage/splash.  `Recall` has global range, pulls eligible
+  units in the `+-64 px` box to `free_spot_near` the Arbiter, cancels nukes,
+  and preserves `Cocoon`s.  `High Templar` `Psionic Storm` and all debuff
+  spells kill hallucinations immediately; `Hallucination` refuses
+  buildings/resources/hangar units; `Archon Warp` and `Dark Archon Meld`
+  cost 0 energy, merge over 300 ticks, sum kills/status timers, and start
+  completed `Dark Archon`s at 50 energy.  `Feedback` is implicit (no tech
+  research), rejects buildings/hallucinations/non-casters/0-energy targets
+  before energy spend, drains shields first then HP (`IgnoreArmor`), and
+  credits kills via caster unit ID; `Mind Control` drops caster shields to
+  0 and clears captured Dark Archon energy; `Maelstrom` (`+-48 px` box)
+  freezes organic units and kills organic hallucinations.  `Corsair`
+  `Disruption Web` disables ground units and `Bunker` occupants without
+  affecting air.  `Shield Battery` converts energy 1:2 into shields for
+  completed non-building Protoss units (excluding Interceptors/Scarabs) and
+  supports ground area recharge (`shield_battery_area`).
+- **Cards, overlays, HUD, & voices.**  `buttons.rs` wires Protoss card
+  conditions including Probe resource/build icons, `CanAttack` (hiding
+  Attack on `Shuttle`/`Observer`), `PoweredBuilding`, `CarrierAttack`,
+  `ReaverAttack`, `RechargeShields`, shared `MergeTemplar` (matching
+  Templar warp/meld tech slots on both High and Dark Templar and hiding on
+  hallucinations), and hangar queue capacity.  `unit_anim_spells.rs` renders
+  Protoss spell cues and overlays (`pshield` `424`, `sba*` `368..=370`, `esf*`
+  `365..=367`, `MaelHit` `998`, `PDaPsy*` `979..=981`, `halmind` `545`,
+  `recall` `391`, `PDaMyo*` `973..=975`, `Disrupt` `951`), while `sc_view`
+  HUD displays unpowered status, Carrier/Reaver hangar + queue counts, and
+  hallucination tags.  `voice::folder_for` maps Protoss heroes
+  (`74..=82, 86, 88, 98`).
+
 

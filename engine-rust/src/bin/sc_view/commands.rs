@@ -14,7 +14,10 @@ impl App {
             }
             // Cannot click an enemy the fog (or an undetected cloak) hides.
             if u.owner as usize != self.local_player
-                && (self.fog_on() || u.status.cloaked || u.status.burrowed)
+                && (self.fog_on()
+                    || u.status.cloaked
+                    || u.status.passively_cloaked
+                    || u.status.burrowed)
                 && !self.world.can_see_unit(self.local_player as u8, i)
             {
                 continue;
@@ -685,17 +688,17 @@ impl App {
                 }
             }
             Act::RechargeShields => {
-                if let Some(t) = target {
-                    let batteries: Vec<u32> = self
-                        .selected_own_buildings()
-                        .into_iter()
-                        .filter(|id| {
-                            self.world.unit(*id).is_some_and(|u| {
-                                u.type_id == galaxycraft::ids::unit::SHIELD_BATTERY
-                            })
-                        })
-                        .collect();
-                    for id in batteries {
+                let batteries: Vec<u32> = self
+                    .selected_own_buildings()
+                    .into_iter()
+                    .filter(|id| {
+                        self.world
+                            .unit(*id)
+                            .is_some_and(|u| u.type_id == galaxycraft::ids::unit::SHIELD_BATTERY)
+                    })
+                    .collect();
+                for id in batteries {
+                    if let Some(t) = target {
                         if self.net.is_some() {
                             self.queue_act(galaxycraft::replay::RecAct::ShieldBattery {
                                 battery: id,
@@ -704,6 +707,8 @@ impl App {
                         } else if let Err(e) = self.world.shield_battery(id, t) {
                             self.show_sim_error(e);
                         }
+                    } else if let Err(e) = self.world.shield_battery_area(id, pos) {
+                        self.show_sim_error(e);
                     }
                 }
             }
@@ -1075,7 +1080,10 @@ impl App {
         // Mouse is in window pixels; the world view is logical (scaled).
         let (lx, ly) = self.to_logical(sx, sy);
         let (wx, wy) = self.world_of(lx, ly);
-        let Some(spot) = self.world.placement_spot(unit_type, (wx, wy)) else {
+        let Some(spot) =
+            self.world
+                .placement_spot_for(Some(self.local_player as u8), unit_type, (wx, wy))
+        else {
             self.show_game_error(STAT_CANT_BUILD_THERE);
             return;
         };
@@ -1231,7 +1239,12 @@ impl App {
         }
         let tiles = (!galaxycraft::sim::is_gas_building(t)).then(|| {
             self.world
-                .placement_tiles(t, cursor, landing.map(|l| l.1))
+                .placement_tiles_for(
+                    Some(self.local_player as u8),
+                    t,
+                    cursor,
+                    landing.map(|l| l.1),
+                )
                 .2
         });
         let (tw, th) = ((pw / 32).max(1), (ph / 32).max(1));
