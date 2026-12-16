@@ -11,9 +11,10 @@ energy, Medic heal rules and search square, Ghost paint range, the nuke's
 90 / 45 frame timers and 320 px drop, splash rings measured to unit boxes,
 `attkshiftproj`, Lockdown 131, blind / restore.  What is still open:
 
-- **Cloak of enemy units we detect** is not measured: HD draws them as
-  usual, SD still displaces the ground (`refract_rect`, tuned by eye).
-  Own units are settled (see `engine-rust/docs/FIDELITY.md`).
+- **Cloak of enemy units we detect** is not measured against a live retail
+  recording: both HD and SD now draw them refracted over displaced ground
+  (`refract_rect`, tuned by eye).  Own units are settled (see
+  `engine-rust/docs/FIDELITY.md`).
 ## Vehicles and air units, 2026-11-12
 
 Rules read from the OpenBW source; these parts are simplified or not checked
@@ -22,12 +23,11 @@ on screen.
 - **Turrets are folded into the base unit.**  The base fires the turret's
   weapon; the turret turns at its own rate, gates the shot and plays its
   firing animation, and the hull holds still while it fires (tested).
-- **Spider Mine.**  A mine is nudged by collision while it waits (not
-  checked against OpenBW's collision rules for it).
-- **Air repulse.**  The map-edge turn and the "cannot be interrupted"
-  exemptions are simplified.
-- **Team colour in SD** uses `tunit.pcx`'s exact shades for the slot
-  colours; a lobby-chosen colour still uses median brightness steps.
+- **Team colour in SD**: all 16 `game/tunit.pcx` ramps (classic slots plus
+  Green, Pale Yellow, Tan, Pale Green, Bluish Grey, and Cyan) now use exact
+  `tunit.pcx` shades; Remastered-only lobby colours absent from classic
+  16-row `tunit.pcx` (Pink, Olive, Lime, Navy, Magenta, Grey, Black) still
+  use the 8-step brightness curve.
 - **Checked on screen only in outline** (scripted HD and SD sessions, small
   crops): the siege deploy, a mine chasing and exploding, the Yamato charge
   and blast, and the Matrix / Irradiate / EMP casts being accepted; the Matrix
@@ -36,21 +36,11 @@ on screen.
 
 ## Terran buildings and client, 2026-11-12
 
-- **Abandoned add-ons** behave as neutral (no buttons, no research, not
-  auto-attacked, yellow circle and cursor, taken by whoever lands on
-  them) but keep their owner inside the engine, which has no neutral
-  player slot (`World` holds one entry per race); kill credit and score
-  may still count them for the old owner.
-- **Landing** crushes nothing (OpenBW kills burrowed / immobile units
-  under the building and lifts off again if blocked by one).
 - **Wireframe damage**: the order in which sections turn yellow / red is a
   seeded permutation per unit (INFERENCE); retail picks them at random.
 
 ## Campaign, 2026-11-13
 
-- **Alliances are one team per player** (transitive); retail keeps them
-  per pair.  No Terran mission puts the human in an allied force with a
-  computer.  See `engine-rust/docs/CAMPAIGN-TERRAN.md`.
 - **The 68 campaign missions (all six episodes) reach victory only through
   `sc_solve`**, which moves or spawns the units a goal asks for and gives
   the player invincibility.  The first attack with the player idle is

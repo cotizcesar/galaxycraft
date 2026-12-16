@@ -2456,7 +2456,7 @@ fn enemy_predicate_uses_the_alliance_table() {
     let mut w = open_world();
     assert!(w.is_enemy(0, 1));
     assert!(!w.is_enemy(0, 0));
-    w.players[1].team = w.players[0].team;
+    w.set_alliance(0, 1, 1);
     assert!(!w.is_enemy(0, 1));
 }
 
@@ -2465,7 +2465,7 @@ fn same_side_predicate_matches_the_alliance_table() {
     let mut w = open_world();
     assert!(w.same_side(0, 0));
     assert!(!w.same_side(0, 1));
-    w.players[1].team = w.players[0].team;
+    w.set_alliance(0, 1, 1);
     assert!(w.same_side(0, 1));
 }
 

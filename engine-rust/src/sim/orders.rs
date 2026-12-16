@@ -588,9 +588,10 @@ impl World {
                     if self.advance_lift_phase(i) {
                         let ground = (self.units[i].x / fp(1), self.units[i].y / fp(1));
                         if self.land_building(id, ground).is_err() {
-                            // Blocked at the last moment: back up and stay
-                            // in the air.
-                            self.units[i].y -= fp(crate::unit_anim::LIFT_HEIGHT);
+                            // Blocked at the last moment: lift back up smoothly.
+                            self.units[i].order = Order::Lift;
+                            self.units[i].lift_phase = Some((false, 0));
+                            return;
                         }
                         self.order_done(i);
                     }

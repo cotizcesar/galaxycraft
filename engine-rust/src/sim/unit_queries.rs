@@ -531,35 +531,34 @@ impl World {
                 .get(p as usize)
                 .is_some_and(|p| p.rescuable || p.neutral)
         };
-        self.is_enemy(a, b) && !rescuable(a) && !rescuable(b)
+        a != NEUTRAL_PLAYER
+            && b != NEUTRAL_PLAYER
+            && self.is_enemy(a, b)
+            && !rescuable(a)
+            && !rescuable(b)
     }
 
-    /// `0x005b5ba3`: allied lookup in the retail alliance table.  Players
-    /// are on the same side when identical or equal `team`, which the lobby
-    /// and the "Set Alliance Status" trigger both write.
+    /// `0x005b5ba3`: directed allied lookup in the retail alliance table.
     pub fn same_side(&self, a: u8, b: u8) -> bool {
-        a == b
-            || matches!(
-                (self.players.get(a as usize), self.players.get(b as usize)),
-                (Some(pa), Some(pb)) if pa.team == pb.team
-            )
+        a == b || self.alliance(a, b) != 0
     }
 
-    /// `0x005b5b90`: retail alliance-table lookup.  Two owners are enemies
-    /// when neither the same player nor an ally.
+    /// `0x005b5b90`: retail alliance-table lookup.  `a` treats `b` as an
+    /// enemy when neither the same player nor an ally.
     pub fn is_enemy(&self, a: u8, b: u8) -> bool {
         !self.same_side(a, b)
     }
 
-    /// Whether `p` won: the game has a winner and `p` is on its side.
+    /// Whether `p` won: the game has a winner and shares allied victory.
     pub fn has_won(&self, p: u8) -> bool {
         self.winner.is_some_and(|w| {
             w == p
-                || (self.same_side(w, p)
-                    && self
-                        .players
-                        .get(w as usize)
-                        .is_some_and(|winner| winner.allied_victory))
+                || (self.alliance(w, p) == 2
+                    && (self.alliance(p, w) == 2
+                        || self
+                            .players
+                            .get(w as usize)
+                            .is_some_and(|winner| winner.allied_victory)))
         })
     }
 

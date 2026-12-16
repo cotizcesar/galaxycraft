@@ -509,6 +509,8 @@ fn zerg_spells_innate_heroes_broodlings_parasite_plague_consume_and_infestation(
     assert!(infested.queue.is_empty());
     assert!(!infested.status.parasite);
     assert!(unit(&w, addon).alive);
+    assert_eq!(unit(&w, addon).owner, galaxycraft::sim::NEUTRAL_PLAYER);
+    assert!(!unit(&w, addon).addon_attached);
 }
 
 #[test]

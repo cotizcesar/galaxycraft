@@ -536,10 +536,13 @@ impl App {
             self.begin_hd_frame(scale);
             for &i in &hd_units {
                 // Retail (measured): an own cloaked unit is see-through and
-                // undistorted, detected or not; an Observer (a detector) is
-                // drawn as usual.
+                // undistorted, detected or not; a detected enemy cloaked
+                // unit is refracted over displaced ground; an Observer (a
+                // detector) is drawn as usual.
                 let u = &self.world.units[i];
-                let cloak = self.own_see_through(i).then(|| {
+                let own_cloak = self.own_see_through(i);
+                let enemy_cloak = self.enemy_cloaked(i);
+                let cloak = (own_cloak || enemy_cloak).then(|| {
                     let sx = cx + ((u.x / 256 - self.camera.0) as f32 * scale) as i32;
                     let sy = cy + ((u.y / 256 - self.camera.1) as f32 * scale) as i32;
                     let half = (56.0 * scale) as i32;
@@ -547,7 +550,12 @@ impl App {
                 });
                 self.draw_unit_hd(fb_full, i, (cx, cy, cw, ch), scale, &env);
                 if let Some(saved) = &cloak {
-                    fb_full.fade_rect(saved, galaxycraft::render::CLOAK_HD_KEEP);
+                    if own_cloak {
+                        fb_full.fade_rect(saved, galaxycraft::render::CLOAK_HD_KEEP);
+                    } else {
+                        let phase = (self.world.tick / 3) as u32;
+                        fb_full.refract_rect(saved, galaxycraft::render::CLOAK_KEEP, phase);
+                    }
                 }
             }
             self.draw_ctf_flags(fb_full, (cx, cy, cw, ch), scale, true);

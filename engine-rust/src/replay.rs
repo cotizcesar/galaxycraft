@@ -1030,6 +1030,7 @@ pub fn state_hash(w: &World) -> u64 {
             }
         }
     }
+    w.alliances.hash(&mut h);
     for p in &w.players {
         race_tag(p.race).hash(&mut h);
         p.team.hash(&mut h);

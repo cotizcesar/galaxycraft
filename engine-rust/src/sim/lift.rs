@@ -48,22 +48,41 @@ impl World {
         {
             return Err(SimError::InvalidTarget);
         }
-        let blocked = self.units.iter().any(|u| {
-            if !u.alive || u.id == building_id || !u.completed || u.lifted {
+        let blocked = self.units.iter().enumerate().any(|(k, u)| {
+            if !u.alive || u.id == building_id || u.in_transport.is_some() || u.lifted {
                 return false;
             }
             let ut = self.data.unit(u.type_id);
-            if !(ut.is_building() || is_resource_type(u.type_id)) {
-                return false;
-            }
             let ux = u.x / fp(1);
             let uy = u.y / fp(1);
-            let other = placement_rect(ut, (ux, uy));
-            // Touching edges are fine; overlapping tiles are not.
+            if ut.is_building() || is_resource_type(u.type_id) {
+                if !u.completed {
+                    return false;
+                }
+                let other = placement_rect(ut, (ux, uy));
+                return rect.left < other.right
+                    && other.left < rect.right
+                    && rect.top < other.bottom
+                    && other.top < rect.bottom;
+            }
+            if self.is_air_unit(k)
+                || is_door_type(u.type_id)
+                || matches!(
+                    u.type_id,
+                    uid::DARK_SWARM
+                        | uid::DISRUPTION_WEB
+                        | uid::SCANNER_SWEEP
+                        | uid::NUCLEAR_MISSILE
+                )
+            {
+                return false;
+            }
+            let other = unit_box_rect(ut, (ux, uy));
             rect.left < other.right
                 && other.left < rect.right
                 && rect.top < other.bottom
                 && other.top < rect.bottom
+                && !is_crushable_by_landing(u)
         });
         if blocked {
             return Err(SimError::InvalidTarget);
@@ -71,8 +90,19 @@ impl World {
         Ok(())
     }
 
-    /// Lift a Terran building off the ground.  Add-ons are left behind and
-    /// destroyed, as in retail.
+    /// Hand an add-on over to Neutral (`NEUTRAL_PLAYER`, slot 11) and clear any
+    /// attached state (`OpenBW building_abandon_addon`).
+    pub(super) fn abandon_addon(&mut self, addon_idx: usize) {
+        self.units[addon_idx].addon_attached = false;
+        self.units[addon_idx].owner = NEUTRAL_PLAYER;
+        self.units[addon_idx].order = Order::Idle;
+        self.units[addon_idx].production.clear();
+        self.units[addon_idx].queue.clear();
+    }
+
+    /// Lift a Terran building off the ground.  Add-ons are left behind as
+    /// neutral structures (OpenBW `building_abandon_addon`), and incomplete
+    /// add-ons are cancelled.
     pub fn lift_building(&mut self, building_id: u32) -> Result<(), SimError> {
         let i = self.index_of(building_id).ok_or(SimError::BadUnit)?;
         if !self.units[i].alive || !self.units[i].completed {
@@ -91,7 +121,7 @@ impl World {
             && let Some(a) = self.index_of(addon_id)
         {
             if self.units[a].completed {
-                self.units[a].addon_attached = false;
+                self.abandon_addon(a);
             } else {
                 let _ = self.cancel_addon_unrecorded(building_id);
             }
@@ -112,6 +142,27 @@ impl World {
             return Err(SimError::InvalidTarget);
         }
         self.landing_blocked(i, pos)?;
+        let rect = placement_rect(self.data.unit(self.units[i].type_id), pos);
+        let crushed: Vec<usize> = self
+            .units
+            .iter()
+            .enumerate()
+            .filter(|&(k, u)| {
+                if k == i || !is_crushable_by_landing(u) || self.is_air_unit(k) {
+                    return false;
+                }
+                let ut = self.data.unit(u.type_id);
+                let other = unit_box_rect(ut, (u.x / fp(1), u.y / fp(1)));
+                rect.left < other.right
+                    && other.left < rect.right
+                    && rect.top < other.bottom
+                    && other.top < rect.bottom
+            })
+            .map(|(k, _)| k)
+            .collect();
+        for k in crushed {
+            self.kill_unit(k);
+        }
         self.units[i].x = pos.0 * fp(1);
         self.units[i].y = pos.1 * fp(1);
         self.units[i].lifted = false;
@@ -188,6 +239,14 @@ impl SimUnit {
     pub fn is_detached_addon(&self) -> bool {
         self.completed && !self.addon_attached && addon_parent(self.type_id).is_some()
     }
+}
+
+fn is_crushable_by_landing(u: &SimUnit) -> bool {
+    u.alive
+        && u.in_transport.is_none()
+        && !u.invincible
+        && u.status.stasis_ticks == 0
+        && (u.status.burrowed || matches!(u.type_id, uid::LARVA | uid::SPIDER_MINE))
 }
 
 /// The tiles a building occupies: its `units.dat` placement box around

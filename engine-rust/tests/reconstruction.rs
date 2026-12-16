@@ -986,10 +986,24 @@ fn terran_addons_attach_to_their_parent_and_die_with_it() {
     world.land_building(cc_id, (16 * 32, 16 * 32)).unwrap();
     assert_eq!(world.units[cc].addon, Some(addon_id));
     assert!(world.units[addon].addon_attached);
-    // Destroying the Command Center destroys the attached add-on.
+    // Destroying a parent with a completed add-on leaves the add-on alive
+    // as neutral; destroying a parent whose add-on is still under
+    // construction kills the incomplete add-on.
     let hp = world.units[cc].hp;
     world.damage_unit(cc_id, hp).unwrap();
-    assert!(!world.units[addon].alive);
+    assert!(world.units[addon].alive);
+    assert_eq!(world.units[addon].owner, galaxycraft::sim::NEUTRAL_PLAYER);
+    assert!(!world.units[addon].addon_attached);
+
+    let fac = world.spawn_px(0, uid::FACTORY, 24 * 32, 16 * 32).unwrap();
+    let fac_id = world.units[fac].id;
+    world.build_addon(fac_id, uid::MACHINE_SHOP).unwrap();
+    let inc_id = world.units[fac].addon.unwrap();
+    let inc = world.index_of(inc_id).unwrap();
+    assert!(!world.units[inc].completed);
+    let fac_hp = world.units[fac].hp;
+    world.damage_unit(fac_id, fac_hp).unwrap();
+    assert!(!world.units[inc].alive);
 }
 
 #[test]

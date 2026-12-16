@@ -43,14 +43,20 @@ impl World {
                 return false;
             }
             !self.units.iter().enumerate().any(|(k, o)| {
-                k != j && o.alive && o.in_transport.is_none() && !self.is_air_unit(k) && {
-                    let b = self
-                        .data
-                        .unit(o.type_id)
-                        .dimensions
-                        .rect_at((o.x / fp(1), o.y / fp(1)));
-                    r.0 <= b.2 && b.0 <= r.2 && r.1 <= b.3 && b.1 <= r.3
-                }
+                k != j
+                    && o.alive
+                    && o.in_transport.is_none()
+                    && !self.is_air_unit(k)
+                    && !o.status.burrowed
+                    && o.type_id != uid::SPIDER_MINE
+                    && {
+                        let b = self
+                            .data
+                            .unit(o.type_id)
+                            .dimensions
+                            .rect_at((o.x / fp(1), o.y / fp(1)));
+                        r.0 <= b.2 && b.0 <= r.2 && r.1 <= b.3 && b.1 <= r.3
+                    }
             })
         };
         for ring in 0..=32 {
@@ -126,6 +132,7 @@ impl World {
             || matches!(
                 u.type_id,
                 uid::LARVA
+                    | uid::SPIDER_MINE
                     | uid::DARK_SWARM
                     | uid::DISRUPTION_WEB
                     | uid::SCANNER_SWEEP
@@ -158,8 +165,16 @@ impl World {
                 let u = &self.units[i];
                 u.alive
                     && u.in_transport.is_none()
-                    && u.type_id != uid::INTERCEPTOR
-                    && u.type_id != uid::NUCLEAR_MISSILE
+                    && !matches!(
+                        u.type_id,
+                        uid::INTERCEPTOR
+                            | uid::NUCLEAR_MISSILE
+                            | uid::SCANNER_SWEEP
+                            | uid::DARK_SWARM
+                            | uid::DISRUPTION_WEB
+                            | uid::SPIDER_MINE
+                            | uid::SCARAB
+                    )
                     && !self.data.unit(u.type_id).is_building()
                     && self.is_air_unit(i)
             })
@@ -189,6 +204,19 @@ impl World {
                 continue;
             }
             if self.is_transforming(i)
+                || self.units[i].lift_phase.is_some()
+                || matches!(
+                    self.units[i].order,
+                    Order::Die
+                        | Order::Cast {
+                            spell: Spell::YamatoGun,
+                            ..
+                        }
+                )
+                || self.units[i]
+                    .anim
+                    .as_ref()
+                    .is_some_and(|a| a.orders_blocked)
                 || self.units[i].status.lockdown_ticks > 0
                 || self.units[i].status.stasis_ticks > 0
                 || self.units[i].status.maelstrom_ticks > 0
@@ -212,14 +240,52 @@ impl World {
                 }
                 let (x, y) = (self.units[i].x / fp(1), self.units[i].y / fp(1));
                 // Directions 1..=127 point east, 129..=255 west; 65..=191
-                // south, the rest north.
-                let east = (1..128).contains(&dir);
-                let south = (65..192).contains(&dir);
-                if (x < 48 && !east && dir != 0 && dir != 128) || (x > map_w - 48 && east) {
-                    dir = 0u8.wrapping_sub(dir);
-                }
-                if (y < 48 && !south) || (y > map_h - 48 && south) {
-                    dir = 128u8.wrapping_sub(dir);
+                // south, the rest north.  Steer corners strictly inward and
+                // turn parallel edge headings inward as well (OpenBW
+                // `update_repulse_direction`).
+                if x < 48 && y < 48 {
+                    dir = 96;
+                } else if x > map_w - 48 && y < 48 {
+                    dir = 160;
+                } else if x < 48 && y > map_h - 48 {
+                    dir = 32;
+                } else if x > map_w - 48 && y > map_h - 48 {
+                    dir = 224;
+                } else {
+                    if x < 48 {
+                        if dir > 128 {
+                            dir = 0u8.wrapping_sub(dir);
+                        } else if dir == 0 {
+                            dir = 32;
+                        } else if dir == 128 {
+                            dir = 96;
+                        }
+                    } else if x > map_w - 48 {
+                        if (1..128).contains(&dir) {
+                            dir = 0u8.wrapping_sub(dir);
+                        } else if dir == 0 {
+                            dir = 224;
+                        } else if dir == 128 {
+                            dir = 160;
+                        }
+                    }
+                    if y < 48 {
+                        if !(64..=192).contains(&dir) {
+                            dir = 128u8.wrapping_sub(dir);
+                        } else if dir == 64 {
+                            dir = 96;
+                        } else if dir == 192 {
+                            dir = 160;
+                        }
+                    } else if y > map_h - 48 {
+                        if (65..192).contains(&dir) {
+                            dir = 128u8.wrapping_sub(dir);
+                        } else if dir == 64 {
+                            dir = 32;
+                        } else if dir == 192 {
+                            dir = 224;
+                        }
+                    }
                 }
                 self.units[i].repulse_dir = dir;
             }

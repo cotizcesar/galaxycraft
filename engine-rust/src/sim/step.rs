@@ -186,7 +186,10 @@ impl World {
             };
             if cloak_drain > 0 {
                 let owner = self.units[i].owner as usize;
-                if !self.players[owner].cheats.infinite_energy
+                if !self
+                    .players
+                    .get(owner)
+                    .is_some_and(|p| p.cheats.infinite_energy)
                     && !self.units[i].spend_energy_fixed(cloak_drain)
                 {
                     self.units[i].status.cloaked = false;
@@ -370,7 +373,11 @@ impl World {
                     if let Some(addon_id) = self.units[c].addon.take()
                         && let Some(a) = self.index_of(addon_id)
                     {
-                        self.units[a].addon_attached = false;
+                        if self.units[a].completed {
+                            self.abandon_addon(a);
+                        } else {
+                            self.kill_unit(a);
+                        }
                     }
                     let inf_max =
                         self.data.unit(uid::INFESTED_COMMAND_CENTER).hit_points_raw as i32;
@@ -511,9 +518,11 @@ impl World {
         // The game ends when everyone still standing is on one side (a lone
         // survivor, or one team in a team game); `winner` names the side's
         // first player and `has_won` answers for the whole side.
-        let one_side = alive_players
-            .iter()
-            .all(|&p| alive_players.first().is_none_or(|&f| self.same_side(p, f)));
+        let one_side = alive_players.iter().all(|&p| {
+            alive_players
+                .first()
+                .is_none_or(|&f| self.same_side(p, f) && self.same_side(f, p))
+        });
         if one_side {
             self.winner = alive_players.first().copied();
         }

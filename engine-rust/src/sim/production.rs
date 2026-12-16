@@ -65,7 +65,9 @@ impl World {
     }
 
     pub fn can_afford(&self, owner: u8, type_id: u16) -> bool {
-        let p = &self.players[owner as usize];
+        let Some(p) = self.players.get(owner as usize) else {
+            return false;
+        };
         let ty = self.data.unit(type_id);
         p.minerals >= ty.mineral_cost as i32 && p.gas >= ty.gas_cost as i32
     }
@@ -74,7 +76,9 @@ impl World {
         let Some(info) = tree::build_info(type_id) else {
             return false;
         };
-        let p = &self.players[owner as usize];
+        let Some(p) = self.players.get(owner as usize) else {
+            return false;
+        };
         if p.cheats.build_anything {
             return true;
         }
@@ -1025,12 +1029,16 @@ impl World {
     ) -> Result<(), SimError> {
         let i = self.index_of(building_id).ok_or(SimError::BadUnit)?;
         let owner = self.units[i].owner;
+        if !self.units[i].completed
+            || self.units[i].lifted
+            || self.units[i].is_detached_addon()
+            || (owner as usize) >= self.players.len()
+        {
+            return Err(SimError::MissingRequirements);
+        }
         if self.players[owner as usize].cheats.free_tech {
             self.players[owner as usize].techs[tech_id as usize] = true;
             return Ok(());
-        }
-        if !self.units[i].completed || self.units[i].lifted || self.units[i].is_detached_addon() {
-            return Err(SimError::MissingRequirements);
         }
         if !self.building_powered(i) {
             return Err(SimError::Unpowered);
@@ -1095,6 +1103,13 @@ impl World {
     ) -> Result<(), SimError> {
         let i = self.index_of(building_id).ok_or(SimError::BadUnit)?;
         let owner = self.units[i].owner;
+        if !self.units[i].completed
+            || self.units[i].lifted
+            || self.units[i].is_detached_addon()
+            || (owner as usize) >= self.players.len()
+        {
+            return Err(SimError::MissingRequirements);
+        }
         if self.players[owner as usize].cheats.free_upgrades {
             let up = self
                 .data
@@ -1106,9 +1121,6 @@ impl World {
                 *level += 1;
             }
             return Ok(());
-        }
-        if !self.units[i].completed || self.units[i].lifted || self.units[i].is_detached_addon() {
-            return Err(SimError::MissingRequirements);
         }
         if !self.building_powered(i) {
             return Err(SimError::Unpowered);

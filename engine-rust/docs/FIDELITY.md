@@ -640,4 +640,51 @@ and OpenBW rules (`tests/protoss_units_retail.rs`,
   hallucination tags.  `voice::folder_for` maps Protoss heroes
   (`74..=82, 86, 88, 98`).
 
+## Phase 4 — Pending retail fidelity items (2026-12-16)
+
+- **Spider Mine non-collision (`sim/movement.rs`).**  `collision_extents` now
+  excludes `uid::SPIDER_MINE` (matching `FUN_005a02e0` `NoCollide`), and
+  `free_spot_near` excludes burrowed units and `uid::SPIDER_MINE`, so waiting
+  or armed mines are neither nudged by moving units nor treated as ground
+  placement obstacles (`spider_mine_does_not_collide_while_waiting_to_burrow`).
+- **Air repulse edges & exemptions (`sim/movement.rs`).**  `apply_air_repulse`
+  excludes spell/special flyers (`SCANNER_SWEEP`, `DARK_SWARM`,
+  `DISRUPTION_WEB`, `SPIDER_MINE`, `SCARAB` alongside `INTERCEPTOR` and
+  `NUCLEAR_MISSILE`), skips `cannot_be_interrupted` states (`lift_phase`,
+  `Order::Die`, `Spell::YamatoGun` cast, and `AnimState::orders_blocked`), and
+  steers corners (`96`/`160`/`32`/`224`) and parallel map-edge headings
+  strictly inward
+  (`air_repulse_steers_inward_at_edges_and_respects_uninterruptible_states`).
+- **Neutral abandoned add-ons (`sim/alliances.rs`, `sim/lift.rs`, `sim/damage.rs`,
+  `sim/step.rs`, `sim/production.rs`, `sim/unit_queries.rs`).**  Abandoned
+  add-ons transfer to `NEUTRAL_PLAYER` (`11`) via `abandon_addon` on lift-off,
+  infestation, or completed-add-on parent death (incomplete add-ons still die
+  with their parent).  Neutral victims remain targetable by manual
+  `AttackUnit` and take normal armor/shield damage (`apply_damage` safely
+  falls back via `players.get`), without auto-aggro (`hostile`) or recording
+  victim losses / attacker kills, razings, or scores
+  (`abandoned_addon_is_neutral_gives_no_credit_and_survives_parent_death`,
+  `tests/reconstruction.rs`).
+- **Building landing crush & smooth re-lift (`sim/lift.rs`, `sim/orders.rs`).**
+  `landing_blocked` permits overlap with `is_crushable_by_landing` units
+  (non-invincible, non-stasised burrowed units, `LARVA`, and `SPIDER_MINE`)
+  and blocks on standing/invincible ground units; `land_building` crushes
+  matching units under the footprint.  When touchdown fails because a unit
+  walked underneath, `Order::Land` transitions into `Order::Lift` with
+  `lift_phase = Some((false, 0))` to ascend smoothly
+  (`landing_crushes_burrowed_larva_and_mine_and_smoothly_relifts_when_blocked`).
+- **Per-pair non-transitive alliances (`sim/mod.rs`, `sim/alliances.rs`,
+  `sim/unit_queries.rs`, `trigger.rs`, `aiscript.rs`, `multiplayer.rs`,
+  `replay.rs`).**  `World::alliances: [[u8; 12]; 12]` replaces transitive
+  `Player::team` equality for UMS scenarios (`apply_ums_alliances`), `Set
+  Alliance Status` action 57, `same_side`/`is_enemy`/`has_won`, AI enemy
+  checks, and `state_hash` (`sync_alliances_from_teams` keeps lobby team
+  games aligned) (`alliances_are_directed_and_non_transitive_across_world_triggers_and_ums`).
+- **SD `tunit.pcx` lobby ramps & HD detected enemy cloak (`team_colors.rs`,
+  `sc_view/minimap_cache.rs`, `sc_view/draw_world.rs`).**  `team_colors::shade`
+  and `shade_from_ramps` map all 16 retail `game/tunit.pcx` ramps (classic slots
+  plus Green, Pale Yellow, Tan, Pale Green, Bluish Grey, Cyan);
+  `App::enemy_cloaked` + HD `refract_rect` render detected cloaked enemies
+  refracted over displaced ground matching SD (`extra_lobby_colors_resolve_to_tunit_ramps`).
+
 

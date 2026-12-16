@@ -13,6 +13,15 @@ impl App {
             && !self.data.unit(u.type_id).is_detector()
     }
 
+    /// Whether unit `i` is a detected cloaked unit of another player (drawn
+    /// refracted over displaced terrain in both SD and HD).
+    pub(super) fn enemy_cloaked(&self, i: usize) -> bool {
+        let u = &self.world.units[i];
+        (u.status.cloaked || u.status.passively_cloaked)
+            && u.owner as usize != self.local_player
+            && !self.data.unit(u.type_id).is_detector()
+    }
+
     /// Per-frame HD bookkeeping: open the sprite bake budget and, once per
     /// map and tile size, decode all of the map's terrain megatiles, so a
     /// scroll into unseen ground does not decode them on the spot (5 ms

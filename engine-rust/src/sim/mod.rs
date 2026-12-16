@@ -1914,6 +1914,9 @@ pub struct World {
     /// 9 attack unreachable.
     pub ai_region_states: Vec<Vec<u8>>,
     pub players: Vec<Player>,
+    /// Directed per-pair alliance matrix (`alliances[from][to]`: `0` enemy,
+    /// `1` ally, `2` allied victory).
+    pub alliances: [[u8; 12]; 12],
     pub units: Vec<SimUnit>,
     pub next_id: u32,
     pub tick: u64,
@@ -2532,7 +2535,9 @@ pub use translated::*;
 
 // `impl World` split by subsystem (scripts/split_impl.py).
 mod alliances;
-pub use alliances::{OWNR_RESCUE_PASSIVE, RESCUE_INTERVAL, RESCUE_RANGE_PX, trigger_owner};
+pub use alliances::{
+    NEUTRAL_PLAYER, OWNR_RESCUE_PASSIVE, RESCUE_INTERVAL, RESCUE_RANGE_PX, trigger_owner,
+};
 mod animation;
 mod combat;
 mod creep_power;

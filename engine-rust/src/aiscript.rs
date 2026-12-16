@@ -745,7 +745,9 @@ impl CampaignAi {
                 let enemy = world
                     .players
                     .iter()
-                    .find(|p| p.team != world.players[self.player as usize].team);
+                    .enumerate()
+                    .find(|(i, _)| world.is_enemy(self.player, *i as u8))
+                    .map(|(_, p)| p);
                 let enough = enemy.is_some_and(|p| {
                     p.minerals >= ins.word(0).unwrap_or(0) as i32
                         && p.gas >= ins.word(1).unwrap_or(0) as i32
@@ -1759,12 +1761,11 @@ impl CampaignAi {
         {
             return Some(p as usize);
         }
-        let team = world.players[self.player as usize].team;
         world
             .players
             .iter()
             .enumerate()
-            .find(|(i, p)| *i != self.player as usize && p.team != team)
+            .find(|(i, _)| *i != self.player as usize && world.is_enemy(self.player, *i as u8))
             .map(|(i, _)| i)
     }
 

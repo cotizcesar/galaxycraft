@@ -18,6 +18,7 @@ impl World {
             players: (0..player_count)
                 .map(|i| Player::new(Race::Terran, i as u8, 50, 0))
                 .collect(),
+            alliances: std::array::from_fn(|a| std::array::from_fn(|b| if a == b { 2 } else { 0 })),
             units: Vec::new(),
             next_id: 1,
             tick: 0,

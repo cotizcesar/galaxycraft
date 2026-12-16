@@ -569,28 +569,31 @@ impl World {
             return;
         }
         let t_owner = self.units[target].owner;
-        if t_owner as usize >= self.players.len()
-            || self.units[target].invincible
+        if self.units[target].invincible
             || self.units[target].status.stasis_ticks > 0
-            || self.players[t_owner as usize].cheats.invincible
+            || self
+                .players
+                .get(t_owner as usize)
+                .is_some_and(|p| p.cheats.invincible)
         {
             return;
         }
         let t_ty = self.data.unit(self.units[target].type_id).clone();
         let a_up = self.players[owner as usize].upgrade_level(weapon.damage_upgrade);
-        let t_armor_up = self.players[t_owner as usize].upgrade_level(t_ty.armor_upgrade);
+        let t_player = self.players.get(t_owner as usize);
+        let t_armor_up = t_player.map_or(0, |p| p.upgrade_level(t_ty.armor_upgrade));
         let plating = crate::combat::chitinous_plating_bonus(
             self.units[target].type_id,
             t_ty.flags,
-            self.players[t_owner as usize].upgrade_level(upgrade::CHITINOUS_PLATING) > 0,
+            t_player.is_some_and(|p| p.upgrade_level(upgrade::CHITINOUS_PLATING) > 0),
         );
         let defense = Defense {
             size: t_ty.size,
             armor_level: t_ty.armor as u32 + t_armor_up as u32 + plating,
             has_shields: t_ty.has_shields,
             shield_points: self.units[target].shields,
-            shield_upgrade: self.players[t_owner as usize]
-                .upgrade_level(upgrade::PROTOSS_PLASMA_SHIELDS),
+            shield_upgrade: t_player
+                .map_or(0, |p| p.upgrade_level(upgrade::PROTOSS_PLASMA_SHIELDS)),
         };
         let status = StatusDamage {
             matrix: self.units[target].status.matrix,
@@ -857,13 +860,18 @@ impl World {
                 self.kill_unit(p);
             }
         }
-        // An add-on dies with its parent, and a destroyed add-on clears the
+        // Completed add-ons become neutral on parent death; incomplete
+        // add-ons die with their parent.  A destroyed add-on clears its
         // parent's slot.
         if let Some(addon_id) = self.units[i].addon.take()
             && let Some(j) = self.index_of(addon_id)
             && self.units[j].alive
         {
-            self.kill_unit(j);
+            if self.units[j].completed {
+                self.abandon_addon(j);
+            } else {
+                self.kill_unit(j);
+            }
         }
         let dead_id = self.units[i].id;
         for u in &mut self.units {
@@ -872,7 +880,11 @@ impl World {
             }
         }
         let building = self.data.unit(type_id).is_building();
+        let neutral_victim = owner == NEUTRAL_PLAYER as usize
+            || self.units[i].is_detached_addon()
+            || self.players.get(owner).is_some_and(|p| p.neutral);
         if self.sudden_death
+            && !neutral_victim
             && owner < self.players.len()
             && matches!(
                 type_id,
@@ -881,7 +893,7 @@ impl World {
         {
             self.players[owner].defeated = true;
         }
-        if owner < self.players.len() {
+        if !neutral_victim && owner < self.players.len() {
             self.players[owner].deaths += 1;
             if building {
                 self.players[owner].buildings_lost += 1;
@@ -892,7 +904,7 @@ impl World {
                 self.players[owner].death_counts[type_id as usize] += 1;
             }
         }
-        if let Some(killer) = source_owner {
+        if !neutral_victim && let Some(killer) = source_owner {
             if let Some(j) = self.index_of(source_id) {
                 self.units[j].kills += 1;
                 self.units[j].credit_rank_kill();

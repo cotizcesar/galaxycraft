@@ -1488,18 +1488,17 @@ impl TriggerSystem {
                 // `group2` is unused (zero in every shipped use).  `extra`
                 // is 0 enemy / 1 ally / 2 allied victory; any other value
                 // is an enemy.
-                let old_team = world.players[player].team;
-                let ally = action.extra == 1 || action.extra == 2;
+                let status = match action.extra {
+                    1 => 1,
+                    2 => 2,
+                    _ => 0,
+                };
                 let mut matched = false;
                 for target in self.select_owners(action.group, player) {
                     if target >= world.players.len() || target == player {
                         continue;
                     }
-                    if ally {
-                        world.players[target].team = old_team;
-                    } else if world.players[target].team == old_team {
-                        world.players[target].team = old_team.wrapping_add(1);
-                    }
+                    world.set_alliance(player as u8, target as u8, status);
                     matched = true;
                 }
                 if matched {
@@ -2088,7 +2087,10 @@ mod tests {
         assert!(w.hostile(0, 1), "enemies before the trigger");
         w.tick = 1;
         t.process(&mut w);
-        assert!(!w.hostile(0, 1) && !w.hostile(1, 0), "allied after it");
+        assert!(
+            !w.hostile(0, 1) && w.hostile(1, 0),
+            "directed one-way alliance after trigger"
+        );
     }
 
     #[test]

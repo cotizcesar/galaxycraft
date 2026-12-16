@@ -454,6 +454,7 @@ fn help_iftrouble_marks_allied_regions() {
         2,
     );
     world.players[1].team = 0;
+    world.sync_alliances_from_teams();
     world.ai_region_states[0][0] = 5;
     let mut ai = CampaignAi::new(
         0,
