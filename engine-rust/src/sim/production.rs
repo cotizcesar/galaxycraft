@@ -15,7 +15,12 @@ impl World {
         let cap: i32 = self
             .units
             .iter()
-            .filter(|u| u.alive && u.owner == owner && u.completed)
+            .filter(|u| {
+                u.alive
+                    && u.owner == owner
+                    && (u.completed
+                        || (u.morph_to.is_some() && self.data.unit(u.type_id).is_building()))
+            })
             .map(|u| self.data.unit(u.type_id).supply_provided as i32)
             .sum();
         cap.min(400)
@@ -40,6 +45,16 @@ impl World {
                 && let Order::Train { unit_type } = u.order
             {
                 used += self.data.unit(unit_type).supply_required as i32;
+            }
+            // Morphing Zerg eggs reserve the hatched unit's supply right away
+            // (`OpenBW increment_unit_counts` counts `build_queue.front()`).
+            if u.alive
+                && u.owner == owner
+                && let Some(target) = u.morph_to
+            {
+                let tty = self.data.unit(target);
+                let mult = if tty.two_units_in_one_egg() { 2 } else { 1 };
+                used += tty.supply_required as i32 * mult;
             }
             // A missile waiting in its silo is a unit too (8 supply).
             if u.alive && u.owner == owner && u.type_id == uid::NUCLEAR_SILO && u.nuke_ready {
@@ -180,12 +195,12 @@ impl World {
             return Err(SimError::MissingRequirements);
         }
         let ty = self.unit_stats(unit_type);
+        let mult = if ty.two_units_in_one_egg() { 2 } else { 1 };
+        let need = ty.supply_required as i32 * mult;
         // Supply first, then the cost: a refused morph used to keep the
         // money, and an Overlord (no supply needed) was refused while supply
         // blocked, so a blocked Zerg could never recover (2026-11-06).
-        if ty.supply_required > 0
-            && self.supply_used(owner) + ty.supply_required as i32 > self.supply_cap(owner)
-        {
+        if need > 0 && self.supply_used(owner) + need > self.supply_cap(owner) {
             return Err(SimError::NotEnoughSupply);
         }
         {
@@ -200,6 +215,7 @@ impl World {
             p.pay_gas(ty.gas_cost as i32);
         }
         let container = Self::morph_container(uid::LARVA, unit_type);
+        self.units[i].morph_prev_hp = self.units[i].hp;
         self.units[i].type_id = container;
         self.units[i].morph_to = Some(unit_type);
         // Translation batch 13 (`0x005b0b4b`): a morph starts uncompleted.
@@ -295,11 +311,22 @@ impl World {
             })
             .collect();
         let mut tiles = Vec::new();
+        let req_creep = ty.requires_creep();
+        let forbid_creep = !is_zerg_building(type_id);
         for ty_ in 0..ph / 32 {
             for tx in 0..pw / 32 {
                 let (x0, y0) = (left + tx * 32, top + ty_ * 32);
+                let (tile_x, tile_y) = (x0.div_euclid(32), y0.div_euclid(32));
+                let creep_ok = if req_creep {
+                    self.has_creep_tile_ro(tile_x, tile_y)
+                } else if forbid_creep {
+                    !self.has_creep_tile_ro(tile_x, tile_y)
+                } else {
+                    true
+                };
                 let free = x0 >= 0
                     && y0 >= 0
+                    && creep_ok
                     && self.terrain.footprint_buildable(x0, y0, x0 + 32, y0 + 32)
                     && !blockers
                         .iter()
@@ -372,7 +399,6 @@ impl World {
         let ty = self.data.unit(type_id).clone();
         let half_w = ty.dimensions.right.max(0).max(ty.dimensions.left.max(0)) as i32;
         let half_h = ty.dimensions.bottom.max(0).max(ty.dimensions.top.max(0)) as i32;
-        let need_creep = is_zerg_building(type_id) && type_id != uid::HATCHERY;
         let takes_addon = owner.is_some()
             && matches!(
                 type_id,
@@ -433,7 +459,7 @@ impl World {
                     if blockers.iter().any(|r| rect.intersects(r)) {
                         continue;
                     }
-                    if need_creep && !self.has_creep_px(x, y) {
+                    if !self.placement_creep_ok_ro(type_id, (x, y)) {
                         continue;
                     }
                     if need_power
@@ -568,6 +594,11 @@ impl World {
             return Err(SimError::MissingRequirements);
         }
         let ty = self.unit_stats(target_type);
+        let src_ty = self.unit_stats(source_type);
+        let delta = (ty.supply_required as i32 - src_ty.supply_required as i32).max(0);
+        if delta > 0 && self.supply_used(owner) + delta > self.supply_cap(owner) {
+            return Err(SimError::NotEnoughSupply);
+        }
         {
             let p = &mut self.players[owner as usize];
             if p.minerals < ty.mineral_cost as i32 {
@@ -579,6 +610,8 @@ impl World {
             p.pay_minerals(ty.mineral_cost as i32);
             p.pay_gas(ty.gas_cost as i32);
         }
+        self.units[i].status.burrowed = false;
+        self.units[i].morph_prev_hp = self.units[i].hp;
         self.units[i].type_id = container;
         self.units[i].morph_to = Some(target_type);
         self.units[i].a13_clear_completed_flag();
@@ -641,16 +674,11 @@ impl World {
             p.pay_minerals(ty.mineral_cost as i32);
             p.pay_gas(ty.gas_cost as i32);
         }
-        let old_max = self.data.unit(self.units[i].type_id).hit_points_raw.max(1) as i64;
-        let old_hp = self.units[i].hp.max(1) as i64;
-        let new_max = ty.hit_points_raw.max(1) as i64;
-        self.units[i].type_id = target_type;
+        self.units[i].morph_to = Some(target_type);
         self.units[i].a13_clear_completed_flag();
         self.units[i].credited = false;
         self.units[i].build_total = build_ticks(ty.build_time);
         self.units[i].build_remaining = self.units[i].build_total;
-        // Preserve the current health fraction across the morph.
-        self.units[i].hp = ((new_max * old_hp) / old_max).clamp(1, new_max) as i32;
         self.units[i].order = Order::Idle;
         if let Some(r) = self.recorder.as_mut() {
             r.record_econ(
@@ -744,25 +772,63 @@ impl World {
             return Err(SimError::BadUnit);
         }
         let target = self.units[i].morph_to.ok_or(SimError::Unsupported)?;
+        let cur_type = self.units[i].type_id;
+        let ty = self.data.unit(target).clone();
+        let owner = self.units[i].owner as usize;
+        if self.data.unit(cur_type).is_building() {
+            // Building-to-building morph cancel (`OpenBW cancel_morphing_building`):
+            // 75% refund of target cost, clear morph, keep current HP.
+            if owner < self.players.len() {
+                self.players[owner].minerals += ty.mineral_cost as i32 * 3 / 4;
+                self.players[owner].gas += ty.gas_cost as i32 * 3 / 4;
+            }
+            self.units[i].completed = true;
+            self.units[i].credited = true;
+            self.units[i].morph_to = None;
+            self.units[i].build_remaining = 0;
+            self.units[i].build_total = 0;
+            self.units[i].order = Order::Idle;
+            self.units[i].order_row = 0;
+            if is_creep_source(cur_type) {
+                self.creep_dirty = true;
+            }
+            return Ok(());
+        }
+        // Unit morph cancel (`OpenBW cancel_building_unit` / `refund_unit_costs`):
+        // 100% refund; Eggs die without returning a Larva; Cocoon/LurkerEgg
+        // revert with proportional HP.
+        if owner < self.players.len() {
+            self.players[owner].minerals += ty.mineral_cost as i32;
+            self.players[owner].gas += ty.gas_cost as i32;
+        }
+        if cur_type == uid::EGG {
+            self.units[i].alive = false;
+            self.units[i].hp = 0;
+            self.units[i].morph_to = None;
+            self.units[i].build_remaining = 0;
+            self.units[i].build_total = 0;
+            self.units[i].order = Order::Die;
+            self.units[i].clear_mask_121();
+            self.units[i].clear_mask_123();
+            return Ok(());
+        }
         let source = match target {
             uid::LURKER => uid::HYDRALISK,
             uid::GUARDIAN | uid::DEVOURER => uid::MUTALISK,
-            _ => building_morph_source(target).unwrap_or(uid::LARVA),
+            _ => uid::LARVA,
         };
-        let ty = self.data.unit(target).clone();
         let source_ty = self.data.unit(source).clone();
-        let owner = self.units[i].owner as usize;
-        if owner < self.players.len() {
-            self.players[owner].minerals += ty.mineral_cost as i32 * 3 / 4;
-            self.players[owner].gas += ty.gas_cost as i32 * 3 / 4;
-        }
+        let egg_max = self.data.unit(cur_type).hit_points_raw.max(1) as i64;
+        let cur_hp = self.units[i].hp.max(1) as i64;
+        let src_max = source_ty.hit_points_raw.max(1) as i64;
         self.units[i].type_id = source;
         self.units[i].completed = true;
         self.units[i].credited = true;
         self.units[i].morph_to = None;
+        self.units[i].morph_prev_hp = 0;
         self.units[i].build_remaining = 0;
         self.units[i].build_total = 0;
-        self.units[i].hp = source_ty.hit_points_raw as i32;
+        self.units[i].hp = ((cur_hp * src_max) / egg_max).clamp(1, src_max) as i32;
         self.units[i].shields = if source_ty.has_shields {
             fp(source_ty.shield_points as i32)
         } else {
@@ -806,8 +872,19 @@ impl World {
             self.units[b].order = Order::Idle;
             self.units[b].order_row = 0;
         }
-        if is_zerg_building(type_id) {
-            let _ = self.spawn_px(owner, uid::DRONE, x, y);
+        let prev_hp = self.units[i].morph_prev_hp;
+        if let Some(partner_id) = self.units[i].nydus_exit.take()
+            && let Some(p) = self.index_of(partner_id)
+        {
+            self.units[p].nydus_exit = None;
+        }
+        if is_zerg_building(type_id) && type_id != uid::NYDUS_CANAL {
+            if let Ok(d) = self.spawn_px(owner, uid::DRONE, x, y)
+                && prev_hp > 0
+            {
+                self.units[d].hp = prev_hp.min(self.units[d].hp);
+            }
+            self.creep_dirty = true;
         }
         Ok(())
     }
@@ -1091,20 +1168,74 @@ impl World {
             }
         }
         if self.units[i].build_remaining > 0 {
-            if self.units[i].builder != 0 && self.units[i].build_total > 0 {
+            if self.units[i].morph_to.is_none()
+                && self.data.unit(self.units[i].type_id).is_building()
+                && self.units[i].build_total > 0
+            {
                 let max = self.data.unit(self.units[i].type_id).hit_points_raw as i32;
                 let gain = (max - max / 10) / self.units[i].build_total;
                 self.units[i].hp = (self.units[i].hp + gain.max(1)).min(max);
             }
             self.units[i].build_remaining -= self.build_step(self.units[i].owner);
             if self.units[i].build_remaining <= 0 {
+                let prev_type = self.units[i].type_id;
+                let parent = self.units[i].connected_unit;
+                let owner = self.units[i].owner as usize;
+                let (ux, uy) = (self.units[i].x / fp(1), self.units[i].y / fp(1));
                 if let Some(target) = self.units[i].morph_to.take() {
-                    self.units[i].type_id = target;
+                    let target_is_building = self.data.unit(target).is_building();
+                    if target_is_building {
+                        let old_max = self.data.unit(prev_type).hit_points_raw as i32;
+                        let new_max = self.data.unit(target).hit_points_raw as i32;
+                        let new_hp = (self.units[i].hp + (new_max - old_max)).clamp(1, new_max);
+                        self.units[i].type_id = target;
+                        self.units[i].a03_finish_construction(&self.data, target);
+                        self.units[i].hp = new_hp;
+                    } else {
+                        self.units[i].type_id = target;
+                        self.units[i].a03_finish_construction(&self.data, target);
+                        let cap = self.max_energy_fixed(target, owner as u8);
+                        self.units[i].energy_cap = cap;
+                        if cap > 0 {
+                            self.units[i].set_energy_fixed(cap / 4);
+                        }
+                        self.units[i].connected_unit = None;
+                        let rally = (prev_type == uid::EGG)
+                            .then_some(parent)
+                            .flatten()
+                            .and_then(|p| self.index_of(p))
+                            .and_then(|p| self.units[p].rally);
+                        if self.data.unit(target).two_units_in_one_egg() {
+                            let spot = self
+                                .free_spot_near(i, (self.units[i].x, self.units[i].y))
+                                .map(|(fx, fy)| (fx / fp(1), fy / fp(1)))
+                                .unwrap_or((ux, uy));
+                            if let Ok(twin) = self.spawn_px(owner, target, spot.0, spot.1) {
+                                self.units[twin].status = self.units[i].status.clone();
+                                if cap > 0 {
+                                    self.units[twin].set_energy_fixed(cap / 4);
+                                }
+                                if let Some(r) = rally {
+                                    self.units[twin].order = Order::Move { pos: r };
+                                }
+                            }
+                        }
+                        if let Some(r) = rally {
+                            self.units[i].order = Order::Move { pos: r };
+                        }
+                    }
+                } else {
+                    // Translation batch 03 (`0x005b0ba9`): mark the structure
+                    // complete and restore its full raw HP when undamaged.
+                    let type_id = self.units[i].type_id;
+                    let saved_hp = self.units[i].hp;
+                    let was_damaged = self.units[i].last_damaged > 0;
+                    self.units[i].a03_finish_construction(&self.data, type_id);
+                    if was_damaged {
+                        self.units[i].hp = saved_hp.max(1);
+                    }
                 }
-                // Translation batch 03 (`0x005b0ba9`): mark the structure
-                // complete and restore its full raw HP.
-                let type_id = self.units[i].type_id;
-                self.units[i].a03_finish_construction(&self.data, type_id);
+                self.units[i].morph_prev_hp = 0;
                 let ty = self.data.unit(self.units[i].type_id).clone();
                 if ty.has_shields {
                     self.units[i].shields = fp(ty.shield_points as i32);
@@ -1203,102 +1334,6 @@ impl World {
             }
             _ => {}
         }
-    }
-
-    pub(super) fn update_larva(&mut self) {
-        let mut spawns: Vec<(usize, (i32, i32), u32)> = Vec::new();
-        for i in 0..self.units.len() {
-            let (alive, completed, hatch) = {
-                let u = &self.units[i];
-                (
-                    u.alive,
-                    u.completed,
-                    matches!(u.type_id, uid::HATCHERY | uid::LAIR | uid::HIVE),
-                )
-            };
-            if !alive || !completed || !hatch {
-                continue;
-            }
-            if self.larva_count_for(i) >= 3 {
-                // Retail returns before touching CUnit+0xca while capped.
-                continue;
-            }
-            if self.units[i].larva_timer <= 1 {
-                self.units[i].larva_timer = LARVA_SPAWN_TICKS;
-                if let Some(pos) = self.larva_spawn_point(i) {
-                    spawns.push((self.units[i].owner as usize, pos, self.units[i].id));
-                }
-            } else {
-                self.units[i].larva_timer -= 1;
-            }
-        }
-        for (owner, (x, y), parent) in spawns {
-            if let Ok(l) = self.spawn_px(owner, uid::LARVA, x, y) {
-                self.units[l].set_connected_unit(Some(parent));
-            }
-        }
-    }
-
-    /// `0x005dfe20`: choose the next larva spot from the bottom/left/right/
-    /// top side scores, requiring creep and a walkable/creep neighbour.
-    pub(super) fn larva_spawn_point(&mut self, hatch_idx: usize) -> Option<(i32, i32)> {
-        let (hx, hy, type_id, values) = {
-            let h = &self.units[hatch_idx];
-            (
-                h.x / fp(1),
-                h.y / fp(1),
-                h.type_id,
-                h.larva_spawn_side_values,
-            )
-        };
-        let d = self.data.unit(type_id).dimensions;
-        let candidates = [
-            (3usize, (hx, hy + d.bottom as i32 + 10), (0, 22)),
-            (0, (hx - d.left as i32 - 10, hy), (-22, 0)),
-            (2, (hx + d.right as i32 + 10, hy), (22, 0)),
-            (1, (hx, hy - d.top as i32 - 10), (0, -22)),
-        ];
-        let mut best = None;
-        let mut best_score = 101;
-        for (side, pos, off) in candidates {
-            let score = values[side];
-            if score < best_score && self.larva_spawn_clear(pos, (pos.0 + off.0, pos.1 + off.1)) {
-                best_score = score;
-                best = Some(pos);
-            }
-        }
-        best.or(Some((hx, hy + d.bottom as i32 + 10)))
-    }
-
-    pub(super) fn larva_spawn_clear(&mut self, pos: (i32, i32), neighbour: (i32, i32)) -> bool {
-        let max_x = self.terrain.width as i32 * 32;
-        let max_y = self.terrain.height as i32 * 32;
-        if pos.0 < 0 || pos.1 < 0 || pos.0 >= max_x || pos.1 >= max_y {
-            return false;
-        }
-        if neighbour.0 < 0 || neighbour.1 < 0 || neighbour.0 >= max_x || neighbour.1 >= max_y {
-            return false;
-        }
-        self.has_creep_px(pos.0, pos.1)
-            && (self.terrain.walkable_px(neighbour.0, neighbour.1)
-                || self.has_creep_px(neighbour.0, neighbour.1))
-    }
-
-    /// Retail `0x5e0290`: larvae are counted per linked hatchery inside a
-    /// +/-256 px square, not per owner.
-    pub(super) fn larva_count_for(&self, hatch_idx: usize) -> usize {
-        let h = &self.units[hatch_idx];
-        let (hx, hy) = (h.x, h.y);
-        self.units
-            .iter()
-            .filter(|l| {
-                l.alive
-                    && l.type_id == uid::LARVA
-                    && l.connected_unit == Some(h.id)
-                    && (l.x - hx).abs() <= fp(256)
-                    && (l.y - hy).abs() <= fp(256)
-            })
-            .count()
     }
 
     pub(super) fn cancel_nuke_for(&mut self, unit_id: u32) {

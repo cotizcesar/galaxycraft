@@ -358,6 +358,22 @@ impl World {
                 ty.is_flyer(),
                 &self.terrain,
             );
+            // Parasited units grant their sight range to the casting player(s)
+            // (`OpenBW refresh_unit_vision`).
+            if u.status.parasite_mask != 0 {
+                for p in 0..self.players.len().min(16) {
+                    if u.status.parasite_mask & (1u16 << p) != 0 {
+                        vision.reveal(
+                            p as u8,
+                            u.x / 256,
+                            u.y / 256,
+                            range,
+                            ty.is_flyer(),
+                            &self.terrain,
+                        );
+                    }
+                }
+            }
         }
         let from: Vec<u16> = self.players.iter().map(|p| p.vision_from).collect();
         vision.share(&from);
@@ -428,6 +444,17 @@ impl World {
         }
         if target.status.revealed_ticks > 0 {
             return true;
+        }
+        // Parasite reveals the host unit to the caster and shared-vision allies
+        // (`OpenBW unit_calculate_detected_flags`).
+        if target.status.parasite_mask != 0 {
+            for p in 0..self.players.len().min(16) {
+                if target.status.parasite_mask & (1u16 << p) != 0
+                    && self.shares_vision(observer_owner, p as u8)
+                {
+                    return true;
+                }
+            }
         }
         // OpenBW `unit_calculate_detected_flags`: a unit under Defensive
         // Matrix, Lockdown, Maelstrom, Irradiate, Ensnare, Stasis, Plague

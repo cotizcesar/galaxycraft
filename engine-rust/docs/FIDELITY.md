@@ -499,3 +499,70 @@ Follow-up (0.1.71):
   a winner on Homeworld, The Hunters and Killing Fields; a 300 000-tick run on
   Homeworld also had none.
 
+## Unit by unit: Zerg (units and buildings)
+
+Measured against retail StarCraft 1.23.10 data (`units.dat`, `weapons.dat`,
+`images.dat`, `sfxdata.tbl`), button sets, and OpenBW rules
+(`tests/zerg_units_retail.rs`, `tests/zerg_buildings_retail.rs`):
+
+- **Larva & Eggs.**  Larvae spawn on the retail 342-tick timer
+  (`LARVA_SPAWN_TICKS`), retry after 36 ticks (`LARVA_RETRY_TICKS`) when all
+  candidate creep edges are blocked, rotate spawn sides via
+  `larva_spawn_side_values`, continue spawning while a Hatchery or Lair
+  morphs, and skip unit-unit ground collision.  `units.dat`
+  `two_units_in_one_egg` drives double supply checks, egg supply counting,
+  and twin spawning for Zergling and Scourge.  Hatched units inherit the
+  parent Hatchery's rally point; hatched casters (`Queen`, `Defiler`) start
+  at 25% of max energy.  Cancelling an `Egg` refunds 100% and kills the egg;
+  cancelling a `Cocoon` or `Lurker Egg` reverts to the source unit with
+  proportional HP and a 75% refund.
+- **Zerg units & weapons.**  `Overlord` transport requires `Ventral Sacs`
+  (hero `Yggdrasill` exempt).  `Hydralisk` `Grooved Spines` extends both
+  weapon max range and acquisition range by +32 px; morphing into `Lurker`
+  unburrows first and checks the +1 supply delta.  Burrow uses the exact
+  retail allowlist (`can_burrow`), blocks casting while burrowed, keeps
+  attacking `Lurker` buried when struck while auto-unburrowing other units on
+  hit, and starts pre-burrowed units in their buried pose with bullet
+  trail overlays.  `Infested Terran` detonates at its own position and dies
+  immediately.  `Devourer` `Acid Spores` applies air-only splash in the
+  128x128 impact box; `Mutalisk` `Glave Wurm` bounce searches a 192x192 box
+  and skips invincible targets.  `Dark Swarm` spells (`uid::DARK_SWARM` et
+  al.) skip ground collision so units stay covered, blocking single-target
+  `NORMAL`/`CORROSIVE_ACID` hits while letting splash through.
+- **Zerg spells & heroes.**  `Parasite`, `Infestation`, and `Dark Swarm` need
+  no tech research; Zerg hero casters (`Matriarch`, `Infested Kerrigan`,
+  `Unclean One`, `Infested Duran`) match retail spell lists.
+  `Spawn Broodlings` targets non-robotic mechanical or organic ground
+  units and spawns zero Broodlings on hallucinations.  `Parasite` stores
+  per-player `parasite_mask` for permanent vision and detection.
+  `Ensnare` and `Plague` check the 128x128 box and skip invincible units;
+  `Consume` restores a flat 50 energy.  `Infestation` hides the Queen for
+  60 ticks (`INFEST_TICKS`), converts the Command Center at full 1500 HP,
+  detaches addons intact, clears queues/parasite state, and respawns the
+  Queen.
+- **Creep, Drone morphs, building morphs, Nydus, & Gas.**  `requires_creep` is
+  checked across every footprint tile (`SimError::RequiresCreep` ->
+  `stat_txt.tbl` 860); Terran buildings cannot land on creep while
+  `Infested Command Center` can.  Morphing a Drone starts construction at
+  10% HP without incrementing unit deaths, preserves `morph_prev_hp` for
+  cancel restoration, and gates Zerg passive HP regeneration on completed
+  structures (while hidden Overlord cargo continues regenerating).  Morphing
+  `Hatchery -> Lair -> Hive`, `Spire -> Greater Spire`, and
+  `Creep Colony -> Sunken/Spore` retains source `type_id`, supply cap, creep,
+  and larva spawning until completion (`new_max - old_max` HP delta; 75%
+  refund and preserved HP on cancel), uses retail cards `236`/`233`, and
+  animates `zbuild` (`Init -> SpecialState1 -> SpecialState2 -> AlmostBuilt`)
+  in both HD and SD.  Completed gas extractors restore a `Vespene Geyser`
+  with remaining gas on death.  `Nydus Canal` places free creep-checked
+  exits (`build_nydus_exit`, `RecAct::BuildNydusExit`), links bidirectionally,
+  only transports own Zerg ground units, and kills its partner on death.
+- **Overlays, cards, & voices.**  `Animator::step_spells` renders `Ensnare`
+  (`384..=386`), `Plague` (`388..=390`), and `Acid Spores` (`986..=997`).
+  `buttons.rs` enforces `NotBurrowed*`, `MorphLurker`, `BuildNydusExit`
+  (`Act::of_button`), and `Ventral Sacs` load/unload gates; Hatchery
+  button 111 selects owned attached Larvae (`Select Larva`).  Missing
+  resource/supply/energy errors play retail advisor WAVs (`sfxdata.tbl`
+  137..=148), and `voice::folder_for` maps `Infested Terran` (`zerg/avenger`)
+  and Zerg heroes (`48, 49, 51..=57, 104`).
+
+

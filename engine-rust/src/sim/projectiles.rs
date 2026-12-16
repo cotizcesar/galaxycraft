@@ -327,10 +327,14 @@ impl World {
             self.spines_strike(b, weapon);
             return false;
         }
-        // A missed shot still produces its hit animation in the retail game
-        // but deals no damage.  Hallucinated attackers likewise produce a fake
-        // impact with no damage.
-        if b.hit_flags & 3 != 0 {
+        // Hallucinated attackers produce a fake impact with no damage.
+        // `hit_flags & 1` (miss / Dark Swarm 255/256) suppresses only
+        // single-target hits; splash weapons still detonate (`OpenBW bullet_hit`).
+        if b.hit_flags & 2 != 0 {
+            return false;
+        }
+        let single_target = matches!(weapon.explosion, hit::NORMAL | hit::CORROSIVE_ACID);
+        if b.hit_flags & 1 != 0 && single_target {
             return false;
         }
         let source_idx = self.index_of(b.source).unwrap_or(usize::MAX);
@@ -351,7 +355,7 @@ impl World {
                     1,
                 );
                 if b.bounces_left > 1
-                    && let Some(next) = self.find_bounce_target(b, tid)
+                    && let Some(next) = self.find_bounce_target(b, tid, weapon)
                 {
                     b.previous_target = Some(tid);
                     b.target = Some(next);
@@ -377,26 +381,34 @@ impl World {
         false
     }
 
-    pub(super) fn find_bounce_target(&self, b: &Projectile, current: u32) -> Option<u32> {
-        let mut best: Option<(i32, u32)> = None;
-        for u in &self.units {
+    pub(super) fn find_bounce_target(
+        &self,
+        b: &Projectile,
+        current: u32,
+        weapon: &WeaponType,
+    ) -> Option<u32> {
+        let (bx, by) = (b.x / fp(1), b.y / fp(1));
+        for (uidx, u) in self.units.iter().enumerate() {
             if !u.alive
+                || u.invincible
                 || !self.is_enemy(b.owner, u.owner)
                 || u.id == current
                 || Some(u.id) == b.previous_target
             {
                 continue;
             }
-            if !self.can_see_unit(b.owner, self.index_of(u.id)?) {
+            let ty = self.data.unit(u.type_id);
+            if !weapon_can_target_unit(weapon, ty, self.is_air_unit(uidx)) {
                 continue;
             }
-            let dx = (u.x - b.x) as i64;
-            let dy = (u.y - b.y) as i64;
-            let d = isqrt(dx * dx + dy * dy) as i32;
-            if d <= 96 * fp(1) && best.is_none_or(|(bd, _)| d < bd) {
-                best = Some((d, u.id));
+            if !self.can_see_unit(b.owner, uidx) {
+                continue;
+            }
+            let rect = ty.dimensions.rect_at((u.x / fp(1), u.y / fp(1)));
+            if rect.2 >= bx - 96 && rect.0 <= bx + 96 && rect.3 >= by - 96 && rect.1 <= by + 96 {
+                return Some(u.id);
             }
         }
-        best.map(|(_, id)| id)
+        None
     }
 }

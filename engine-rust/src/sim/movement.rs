@@ -120,7 +120,18 @@ impl World {
             return None;
         }
         let ty = self.data.unit(u.type_id);
-        if ty.is_building() || ty.is_flyer() || is_door_type(u.type_id) {
+        if ty.is_building()
+            || ty.is_flyer()
+            || is_door_type(u.type_id)
+            || matches!(
+                u.type_id,
+                uid::LARVA
+                    | uid::DARK_SWARM
+                    | uid::DISRUPTION_WEB
+                    | uid::SCANNER_SWEEP
+                    | uid::NUCLEAR_MISSILE
+            )
+        {
             return None;
         }
         // `units.dat` dimensions are in pixels.  Every stock ground unit has

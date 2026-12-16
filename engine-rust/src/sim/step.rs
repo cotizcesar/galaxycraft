@@ -22,13 +22,15 @@ impl World {
         self.nuke_warnings.clear();
         let n = self.units.len();
         for i in 0..n {
-            if !self.units[i].alive {
-                continue;
+            if self.units[i].alive {
+                self.update_timers(i);
+                self.update_construction(i);
+                self.update_production(i);
+            } else if self.units[i].in_transport.is_some() {
+                self.update_hidden_timers(i);
             }
-            self.update_timers(i);
-            self.update_construction(i);
-            self.update_production(i);
         }
+        self.advance_infestations();
         for i in 0..n {
             if !self.units[i].alive {
                 continue;
@@ -114,7 +116,9 @@ impl World {
                 self.units[i].shields = (self.units[i].shields + SHIELD_REGEN_PER_TICK).min(max);
             }
         }
-        if ty.regenerates() {
+        let operational =
+            self.units[i].completed || (self.units[i].morph_to.is_some() && ty.is_building());
+        if operational && ty.regenerates() {
             let max = ty.hit_points_raw as i32;
             if self.units[i].hp < max && self.units[i].hp > 0 {
                 self.units[i].hp = (self.units[i].hp + ZERG_REGEN_PER_TICK).min(max);
@@ -275,6 +279,101 @@ impl World {
             if damage > 0 && damage < hp {
                 self.damage_hp(i, damage, 0);
             }
+        }
+    }
+
+    /// Loaded units still regenerate HP, shields, energy, and tick status
+    /// timers (`OpenBW update_hidden_unit`).
+    pub(super) fn update_hidden_timers(&mut self, i: usize) {
+        let ty = self.data.unit(self.units[i].type_id).clone();
+        if self.units[i].status.stasis_ticks > 0 {
+            if self.tick.is_multiple_of(ACID_SPORE_UPDATE_INTERVAL) {
+                self.units[i].status.stasis_ticks -= 1;
+            }
+            return;
+        }
+        if ty.has_shields {
+            let max = fp(ty.shield_points as i32);
+            if self.units[i].shields < max {
+                self.units[i].shields = (self.units[i].shields + SHIELD_REGEN_PER_TICK).min(max);
+            }
+        }
+        if ty.regenerates() {
+            let max = ty.hit_points_raw as i32;
+            if self.units[i].hp < max && self.units[i].hp > 0 {
+                self.units[i].hp = (self.units[i].hp + ZERG_REGEN_PER_TICK).min(max);
+            }
+        }
+        if ty.flags & 0x0020_0000 != 0 {
+            self.units[i].add_energy_fixed(ENERGY_REGEN_PER_TICK);
+        }
+        if self.tick.is_multiple_of(ACID_SPORE_UPDATE_INTERVAL) {
+            let s = &mut self.units[i].status;
+            s.tick_acid_spores();
+            s.lockdown_ticks = (s.lockdown_ticks - 1).max(0);
+            s.irradiate_ticks = (s.irradiate_ticks - 1).max(0);
+            s.plague_ticks = (s.plague_ticks - 1).max(0);
+            s.ensnare_ticks = (s.ensnare_ticks - 1).max(0);
+            s.maelstrom_ticks = (s.maelstrom_ticks - 1).max(0);
+        }
+    }
+
+    /// Advance Queens currently infesting a Command Center (`OpenBW
+    /// order_InfestingCommandCenter` / `order_InfestedCommandCenter`).
+    pub(super) fn advance_infestations(&mut self) {
+        for q in 0..self.units.len() {
+            let Some((cc_id, ticks)) = self.units[q].infesting else {
+                continue;
+            };
+            if self.units[q].alive {
+                self.units[q].infesting = None;
+                continue;
+            }
+            if ticks > 1 {
+                self.units[q].infesting = Some((cc_id, ticks - 1));
+                continue;
+            }
+            self.units[q].infesting = None;
+            let q_owner = self.units[q].owner;
+            if let Some(c) = self.index_of(cc_id) {
+                let cc_max = self.data.unit(uid::COMMAND_CENTER).hit_points_raw as i32;
+                let infestable = self.units[c].alive
+                    && self.units[c].completed
+                    && !self.units[c].lifted
+                    && !self.units[c].invincible
+                    && self.units[c].type_id == uid::COMMAND_CENTER
+                    && self.units[c].hp * 2 < cc_max;
+                if infestable {
+                    if let Some(addon_id) = self.units[c].addon.take()
+                        && let Some(a) = self.index_of(addon_id)
+                    {
+                        self.units[a].addon_attached = false;
+                    }
+                    let inf_max =
+                        self.data.unit(uid::INFESTED_COMMAND_CENTER).hit_points_raw as i32;
+                    let (cx, cy) = (self.units[c].x / fp(1), self.units[c].y / fp(1));
+                    self.units[c].type_id = uid::INFESTED_COMMAND_CENTER;
+                    self.units[c].owner = q_owner;
+                    self.units[c].hp = inf_max;
+                    self.units[c].shields = 0;
+                    self.units[c].status.parasite = false;
+                    self.units[c].status.parasite_mask = 0;
+                    self.units[c].production.clear();
+                    self.units[c].queue.clear();
+                    self.units[c].order = Order::Idle;
+                    self.units[c].order_row = 0;
+                    self.units[c].rally = Some((cx, cy));
+                }
+            }
+            let (qx, qy) = (self.units[q].x, self.units[q].y);
+            let spot = self.free_spot_near(q, (qx, qy)).unwrap_or((qx, qy));
+            self.units[q].x = spot.0;
+            self.units[q].y = spot.1;
+            self.units[q].alive = true;
+            self.units[q].order = Order::Idle;
+            self.units[q].order_row = 0;
+            self.units[q].path.clear();
+            self.units[q].path_goal = None;
         }
     }
 

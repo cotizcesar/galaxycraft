@@ -479,6 +479,8 @@ impl World {
             larva_timer: 0,
             resource_amount: 0,
             morph_to: None,
+            morph_prev_hp: 0,
+            infesting: None,
             last_damaged: 0,
             // `units.dat` 0x20000000 (Beacons, markers, resources):
             // invincible from creation, never a target.
@@ -619,6 +621,8 @@ impl World {
             larva_timer: 0,
             resource_amount: 0,
             morph_to: None,
+            morph_prev_hp: 0,
+            infesting: None,
             last_damaged: 0,
             // `units.dat` 0x20000000 (Beacons, markers, resources):
             // invincible from creation, never a target.

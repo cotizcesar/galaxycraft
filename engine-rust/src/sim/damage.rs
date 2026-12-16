@@ -55,17 +55,25 @@ impl World {
             hit::PARASITE => {
                 if let Some(t) = target_idx {
                     self.units[t].status.parasite = true;
-                    self.units[t].status.revealed_ticks = 1200;
+                    self.units[t].status.parasite_mask |= 1u16 << owner.min(15);
                 }
             }
             hit::BROODLINGS => {
-                if let Some(t) = target_idx
-                    && self.data.unit(self.units[t].type_id).is_organic()
-                {
-                    let (x, y) = (self.units[t].x / fp(1), self.units[t].y / fp(1));
-                    self.kill_unit(t);
-                    self.spawn_broodling(owner as usize, x, y);
-                    self.spawn_broodling(owner as usize, x + 16, y);
+                if let Some(t) = target_idx {
+                    let tty = self.data.unit(self.units[t].type_id);
+                    if !self.units[t].invincible
+                        && !tty.is_building()
+                        && !tty.is_robotic()
+                        && (tty.is_organic() || tty.is_mechanical())
+                    {
+                        let hallu = self.units[t].status.hallucination;
+                        let (x, y) = (self.units[t].x / fp(1), self.units[t].y / fp(1));
+                        self.kill_unit(t);
+                        if !hallu {
+                            self.spawn_broodling(owner as usize, x, y);
+                            self.spawn_broodling(owner as usize, x + 16, y);
+                        }
+                    }
                 }
             }
             hit::EMP => {
@@ -112,13 +120,23 @@ impl World {
                 }
             }
             hit::ENSNARE => {
+                let (ix, iy) = (pos.0 / fp(1), pos.1 / fp(1));
                 for j in 0..self.units.len() {
                     if j == source
                         || !self.units[j].alive
+                        || self.units[j].invincible
                         || self.units[j].in_transport.is_some()
                         || self.units[j].status.burrowed
                         || self.data.unit(self.units[j].type_id).is_building()
-                        || self.distance_to_point(j, pos) > fp(64)
+                    {
+                        continue;
+                    }
+                    let rect = self
+                        .data
+                        .unit(self.units[j].type_id)
+                        .dimensions
+                        .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                    if rect.2 < ix - 64 || rect.0 > ix + 64 || rect.3 < iy - 64 || rect.1 > iy + 64
                     {
                         continue;
                     }
@@ -126,13 +144,24 @@ impl World {
                 }
             }
             hit::PLAGUE => {
+                let (ix, iy) = (pos.0 / fp(1), pos.1 / fp(1));
                 for j in 0..self.units.len() {
-                    if self.units[j].alive
-                        && !self.units[j].status.burrowed
-                        && self.distance_to_point(j, pos) <= fp(64)
-                    {
-                        self.units[j].status.apply_plague();
+                    if j == source || !self.units[j].alive || self.units[j].invincible {
+                        continue;
                     }
+                    if self.units[j].status.burrowed {
+                        continue;
+                    }
+                    let rect = self
+                        .data
+                        .unit(self.units[j].type_id)
+                        .dimensions
+                        .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                    if rect.2 < ix - 64 || rect.0 > ix + 64 || rect.3 < iy - 64 || rect.1 > iy + 64
+                    {
+                        continue;
+                    }
+                    self.units[j].status.apply_plague();
                 }
             }
             hit::STASIS => {
@@ -152,11 +181,10 @@ impl World {
             hit::CONSUME => {
                 if let Some(t) = target_idx
                     && t != source
+                    && !self.units[t].invincible
                 {
-                    let gained =
-                        self.data.unit(self.units[t].type_id).hit_points_raw as i32 / fp(1) * 2;
-                    if source < self.units.len() {
-                        self.units[source].add_energy_points(gained);
+                    if !self.units[t].status.hallucination && source < self.units.len() {
+                        self.units[source].add_energy_points(50);
                     }
                     self.kill_unit(t);
                 }
@@ -172,32 +200,41 @@ impl World {
             hit::CORROSIVE_ACID => {
                 if let Some(t) = target_idx {
                     self.apply_hit_from(owner, source, t, weapon, divisor);
-                }
-                // `FUN_005dc1c0` asks `FUN_006c1ee0` for every unit in a
-                // 128 x 128 px box (`0x40` half-extent) and calls
-                // `FUN_005dc360` on it: the damage is single-target, but the
-                // spore debuff is an area effect.  The callback skips
-                // buildings, loaded units and cloaked units the attacker
-                // cannot see.
-                let mut spored = Vec::new();
-                for j in 0..self.units.len() {
-                    let u = &self.units[j];
-                    if !u.alive || u.owner == owner || u.in_transport.is_some() {
-                        continue;
+                    // `FUN_005dc1c0` / `OpenBW add_acid_spore`: every air
+                    // enemy overlapping `pos +- 64 px` gets one spore stack.
+                    let (ix, iy) = (pos.0 / fp(1), pos.1 / fp(1));
+                    let mut spored = Vec::new();
+                    for j in 0..self.units.len() {
+                        let u = &self.units[j];
+                        if !u.alive
+                            || u.invincible
+                            || u.owner == owner
+                            || u.in_transport.is_some()
+                            || !self.is_air_unit(j)
+                            || self.data.unit(u.type_id).is_building()
+                        {
+                            continue;
+                        }
+                        let rect = self
+                            .data
+                            .unit(u.type_id)
+                            .dimensions
+                            .rect_at((u.x / fp(1), u.y / fp(1)));
+                        if rect.2 < ix - 64
+                            || rect.0 > ix + 64
+                            || rect.3 < iy - 64
+                            || rect.1 > iy + 64
+                        {
+                            continue;
+                        }
+                        if u.status.cloaked && !self.can_see_unit(owner, j) {
+                            continue;
+                        }
+                        spored.push(j);
                     }
-                    if self.data.unit(u.type_id).is_building() {
-                        continue;
+                    for j in spored {
+                        self.units[j].status.add_acid_spore();
                     }
-                    if (u.x - pos.0).abs() > fp(64) || (u.y - pos.1).abs() > fp(64) {
-                        continue;
-                    }
-                    if u.status.cloaked && !self.can_see_unit(owner, j) {
-                        continue;
-                    }
-                    spored.push(j);
-                }
-                for j in spored {
-                    self.units[j].status.add_acid_spore();
                 }
             }
             hit::MIND_CONTROL => {
@@ -580,6 +617,11 @@ impl World {
         if self.units[target].hp <= 0 {
             self.kill_unit(target);
         } else if source != 0 {
+            // `OpenBW on_hit_change_target`: a burrowed non-Lurker unit
+            // automatically unburrows when struck (Irradiate/Plague pass 0).
+            if self.units[target].status.burrowed && self.units[target].type_id != uid::LURKER {
+                self.units[target].status.burrowed = false;
+            }
             self.retaliate(target, source);
         }
     }
@@ -621,6 +663,9 @@ impl World {
         if !self.units[i].alive {
             return;
         }
+        let was_completed = self.units[i].completed;
+        let saved_gas = self.units[i].resource_amount;
+        let (gx_fp, gy_fp) = (self.units[i].x, self.units[i].y);
         self.units[i].alive = false;
         self.units[i].hp = 0;
         // Translation batch 10 (`0x005d22bf`): removal wipes acid-spore
@@ -666,6 +711,34 @@ impl World {
             .filter(|&s| s != owner && s < self.players.len());
         if is_creep_source(type_id) {
             self.creep_dirty = true;
+        }
+        // Destroying a completed Refinery/Assimilator/Extractor restores the
+        // Vespene Geyser underneath with the remaining gas (`OpenBW kill_unit`).
+        if is_gas_building(type_id) && was_completed {
+            let g = self.units.iter().position(|u| {
+                !u.alive
+                    && u.type_id == uid::VESPENE_GEYSER
+                    && (u.x - gx_fp).abs() < fp(64)
+                    && (u.y - gy_fp).abs() < fp(64)
+            });
+            if let Some(g_idx) = g {
+                self.units[g_idx].alive = true;
+                self.units[g_idx].resource_amount = saved_gas;
+            } else if let Ok(g_idx) =
+                self.spawn_px(0, uid::VESPENE_GEYSER, gx_fp / fp(1), gy_fp / fp(1))
+            {
+                self.units[g_idx].resource_amount = saved_gas;
+            }
+        }
+        // Destroying one Nydus Canal destroys its linked partner (`OpenBW kill_unit`).
+        if is_nydus_canal_type(type_id)
+            && let Some(partner_id) = self.units[i].nydus_exit.take()
+            && let Some(p) = self.index_of(partner_id)
+        {
+            self.units[p].nydus_exit = None;
+            if self.units[p].alive {
+                self.kill_unit(p);
+            }
         }
         // An add-on dies with its parent, and a destroyed add-on clears the
         // parent's slot.

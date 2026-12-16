@@ -188,6 +188,14 @@ impl World {
         }
         let ty = self.data.unit(u.type_id);
         let mut acq_range = self.data.target_acquisition_px(ty);
+        if u.type_id == uid::HYDRALISK
+            && self
+                .players
+                .get(u.owner as usize)
+                .is_some_and(|p| p.upgrade_level(upgrade::GROOVED_SPINES) > 0)
+        {
+            acq_range += 32;
+        }
         if is_carrier_reaver_family(u.type_id) {
             acq_range = acq_range.max(if u.type_id == uid::CARRIER {
                 8 * 32
@@ -376,13 +384,21 @@ impl World {
             }
             return;
         }
-        if weapon.bullet_type == behavior::SELF_DESTRUCT {
-            // OpenBW `bullet_state_init`: the self-destruct bullet dies at
-            // once, so its hit (Scourge: normal, 110) lands on the target;
-            // then the owner is killed.
-            let target_id = self.units[target].id;
-            let pos = (self.units[target].x, self.units[target].y);
-            self.instant_hit(owner, Some(target_id), attacker, weapon_id, weapon, pos);
+        if weapon.bullet_type == behavior::SELF_DESTRUCT
+            || weapon_id == wid::INFESTED_TERRAN_SUICIDE
+        {
+            // OpenBW `bullet_state_init` / `order_SuicideUnit`: Scourge hits
+            // the target, Infested Terran detonates its radial splash at its
+            // own position, and the attacker dies.
+            let (target_id, pos) = if weapon_id == wid::INFESTED_TERRAN_SUICIDE {
+                (None, (self.units[attacker].x, self.units[attacker].y))
+            } else {
+                (
+                    Some(self.units[target].id),
+                    (self.units[target].x, self.units[target].y),
+                )
+            };
+            self.instant_hit(owner, target_id, attacker, weapon_id, weapon, pos);
             self.kill_unit(attacker);
             return;
         }
@@ -391,7 +407,11 @@ impl World {
                 self.spawn_projectile(attacker, target, weapon_id, weapon);
             }
         } else {
-            let missed = weapon.bullet_type == behavior::APPEAR_AT_TARGET_UNIT
+            // OpenBW `bullet_hit`: miss flags suppress single-target hits
+            // (Normal / Corrosive Acid), while splash weapons still detonate.
+            let single_target = matches!(weapon.explosion, hit::NORMAL | hit::CORROSIVE_ACID);
+            let missed = single_target
+                && weapon.bullet_type == behavior::APPEAR_AT_TARGET_UNIT
                 && self.target_dodges(attacker, target);
             if !missed {
                 let target_id = self.units[target].id;

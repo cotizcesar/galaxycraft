@@ -145,10 +145,23 @@ impl App {
         // Esc-only card (229).
         let set = if self.target_act.is_some() || self.build_mode.is_some() {
             Some(TARGET_CARD)
-        } else if self.data.unit(u.type_id).is_building() && !u.completed && u.morph_to.is_none() {
-            // A structure under construction shows only Cancel (set 231,
-            // whose single button is the 0x74d440 construction cancel).
-            Some(CONSTRUCTION_CARD)
+        } else if self.data.unit(u.type_id).is_building() && !u.completed {
+            if u.morph_to.is_some() {
+                Some(
+                    if matches!(
+                        u.type_id,
+                        galaxycraft::ids::unit::HATCHERY | galaxycraft::ids::unit::LAIR
+                    ) {
+                        236
+                    } else {
+                        233
+                    },
+                )
+            } else {
+                // A structure under construction shows only Cancel (set 231,
+                // whose single button is the 0x74d440 construction cancel).
+                Some(CONSTRUCTION_CARD)
+            }
         } else {
             self.card_set
         };
@@ -226,7 +239,8 @@ impl App {
         }
         self.actions = self.actions.saturating_add(1);
         let var = b.act_var;
-        match Act::of(b.act) {
+        let act = Act::of_button(&b);
+        match act {
             act @ (Act::TargetTech
             | Act::Move
             | Act::Attack
@@ -238,6 +252,7 @@ impl App {
             | Act::Nuke
             | Act::Heal
             | Act::Infest
+            | Act::BuildNydusExit
             | Act::RechargeShields
             | Act::PlaceBeacon) => {
                 self.target_act = Some((act, var));
@@ -281,12 +296,24 @@ impl App {
                 }
             }
             Act::SpawnLarva => {
-                for id in self.selected_own_buildings() {
-                    if self.net.is_some() {
-                        self.queue_act(galaxycraft::replay::RecAct::SpawnLarva { hatchery: id });
-                    } else if let Err(e) = self.world.spawn_larva(id) {
-                        self.show_sim_error(e);
-                    }
+                // Retail button 111 ("Select Larva") selects all alive
+                // Larvae belonging to the selected Hatchery / Lair / Hive.
+                let bases = self.selected_own_buildings();
+                let larvas: Vec<u32> = self
+                    .world
+                    .units
+                    .iter()
+                    .filter(|u| {
+                        u.alive
+                            && u.owner as usize == self.local_player
+                            && u.type_id == galaxycraft::ids::unit::LARVA
+                            && u.connected_unit.is_some_and(|b| bases.contains(&b))
+                    })
+                    .map(|u| u.id)
+                    .collect();
+                if !larvas.is_empty() {
+                    self.selected = larvas;
+                    self.card_set = None;
                 }
             }
             Act::TrainHangar => {
@@ -299,7 +326,7 @@ impl App {
                 }
             }
             Act::Cloak | Act::Decloak => {
-                let cloaked = matches!(Act::of(b.act), Act::Cloak);
+                let cloaked = matches!(act, Act::Cloak);
                 for id in self.selected_mobile() {
                     if self.net.is_some() {
                         self.queue_act(galaxycraft::replay::RecAct::Cloak { unit: id, cloaked });
@@ -379,17 +406,12 @@ impl App {
                     self.send_order(id, Order::Lift);
                 }
             }
-            Act::CancelConstruction => {
-                if let Err(e) = self.world.cancel_construction(u.id) {
-                    self.show_sim_error(e);
-                }
-            }
             Act::CancelLast => {
                 if let Err(e) = self.world.cancel_production(u.id) {
                     self.show_sim_error(e);
                 }
             }
-            Act::CancelAddon | Act::CancelMorph => {
+            Act::CancelConstruction | Act::CancelAddon | Act::CancelMorph => {
                 // The shipped rows use several condition/action pairs for
                 // "cancel"; try the state-specific cancel that applies.
                 for id in self.selected.clone() {
@@ -470,7 +492,7 @@ impl App {
                         .iter()
                         .flatten()
                         .any(|(b, _)| {
-                            galaxycraft::buttons::Act::of(b.act)
+                            galaxycraft::buttons::Act::of_button(b)
                                 == galaxycraft::buttons::Act::TargetTech
                                 && b.act_var == tech
                         })
@@ -635,6 +657,18 @@ impl App {
                                 },
                             );
                         }
+                    }
+                }
+            }
+            Act::BuildNydusExit => {
+                if let Some(id) = self.selected_own_buildings().into_iter().next() {
+                    if self.net.is_some() {
+                        self.queue_act(galaxycraft::replay::RecAct::BuildNydusExit {
+                            canal: id,
+                            pos,
+                        });
+                    } else if let Err(e) = self.world.build_nydus_exit(id, pos) {
+                        self.show_sim_error(e);
                     }
                 }
             }
@@ -1102,5 +1136,177 @@ impl App {
             self.refresh_commands();
         }
         removed
+    }
+
+    /// Building placement preview: the building's ghost at the grid-snapped
+    /// spot under the pointer, plus green/red per-tile placement validity.
+    pub(super) fn draw_placement_preview(
+        &mut self,
+        fb: &mut Framebuffer,
+        content: (i32, i32, i32, i32),
+        s: f32,
+    ) {
+        let landing = match self.target_act {
+            Some((galaxycraft::buttons::Act::Land, _)) => self
+                .selected
+                .iter()
+                .filter_map(|id| self.world.unit(*id))
+                .find(|u| u.lifted)
+                .map(|u| (u.type_id, u.id)),
+            _ => None,
+        };
+        let t = match self.build_mode.or(landing.map(|l| l.0)) {
+            Some(t) => t,
+            None if matches!(
+                self.target_act,
+                Some((galaxycraft::buttons::Act::BuildNydusExit, _))
+            ) =>
+            {
+                galaxycraft::ids::unit::NYDUS_CANAL
+            }
+            None => return,
+        };
+        let (mx, my) = self.drag_now;
+        if my >= self.playfield_bottom() || mx < content.0 || mx >= content.0 + content.2 {
+            return;
+        }
+        let (lx, ly) = self.to_logical(mx, my);
+        let cursor = self.world_of(lx, ly);
+        let (centre, (pw, ph), valid) = self.world.placement_preview(t, cursor);
+        let local = self.local_player as u8;
+        if self.world.players.get(local as usize).map(|p| p.race) == Some(Race::Protoss)
+            && self.data.unit(t).is_building()
+            && !matches!(
+                t,
+                galaxycraft::ids::unit::NEXUS
+                    | galaxycraft::ids::unit::PYLON
+                    | galaxycraft::ids::unit::ASSIMILATOR
+            )
+        {
+            let span = |k: i32| {
+                let lo = match k.cmp(&0) {
+                    std::cmp::Ordering::Greater => 32 * k,
+                    std::cmp::Ordering::Equal => -31,
+                    std::cmp::Ordering::Less => 32 * k - 31,
+                };
+                let hi = if k >= 0 { 32 * k + 31 } else { 32 * k };
+                (lo, hi)
+            };
+            let pylons: Vec<(i32, i32)> = self
+                .world
+                .units
+                .iter()
+                .filter(|u| {
+                    u.alive
+                        && u.completed
+                        && u.owner == local
+                        && u.type_id == galaxycraft::ids::unit::PYLON
+                })
+                .map(|u| (u.x / 256, u.y / 256))
+                .collect();
+            let (cx0, cy0, cw, ch) = content;
+            for (px, py) in pylons {
+                for (row, cols) in galaxycraft::sim::PSI_FIELD.iter().enumerate() {
+                    let (y0, y1) = span(row as i32 - 5);
+                    for (col, on) in cols.iter().enumerate() {
+                        if !on {
+                            continue;
+                        }
+                        let (x0, x1) = span(col as i32 - 8);
+                        let sx0 = cx0 as f32 + (px + x0 - self.camera.0) as f32 * s;
+                        let sy0 = cy0 as f32 + (py + y0 - self.camera.1) as f32 * s;
+                        let sx1 = cx0 as f32 + (px + x1 + 1 - self.camera.0) as f32 * s;
+                        let sy1 = cy0 as f32 + (py + y1 + 1 - self.camera.1) as f32 * s;
+                        let (ix0, iy0) = ((sx0 as i32).max(cx0), (sy0 as i32).max(cy0));
+                        let (ix1, iy1) = ((sx1 as i32).min(cx0 + cw), (sy1 as i32).min(cy0 + ch));
+                        for yy in iy0..iy1 {
+                            for xx in ix0..ix1 {
+                                let c = fb.get(xx, yy);
+                                fb.put(xx, yy, c.blend(Rgb::new(40, 110, 255), 60));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let tiles = (!galaxycraft::sim::is_gas_building(t)).then(|| {
+            self.world
+                .placement_tiles(t, cursor, landing.map(|l| l.1))
+                .2
+        });
+        let (tw, th) = ((pw / 32).max(1), (ph / 32).max(1));
+        let (cx, cy, cw, ch) = content;
+        let sx = cx as f32 + (centre.0 - self.camera.0) as f32 * s;
+        let sy = cy as f32 + (centre.1 - self.camera.1) as f32 * s;
+        let x0 = (sx - pw as f32 * s / 2.0).round() as i32;
+        let y0 = (sy - ph as f32 * s / 2.0).round() as i32;
+        let (w, h) = (
+            (pw as f32 * s).round() as i32,
+            (ph as f32 * s).round() as i32,
+        );
+        let ty = self.data.unit(t).clone();
+        let install = self.install.as_ref();
+        let image = self
+            .data
+            .flingy(ty.flingy)
+            .and_then(|f| self.data.sprite(f.sprite))
+            .map(|sp| sp.image);
+        if let Some(img) = image.and_then(|id| {
+            self.hd_sprites
+                .image(self.data.hd_anim_id(id), |path| install?.read(path))
+        }) {
+            let (gx0, gy0, gx1, gy1) = (
+                (x0 - w).max(cx),
+                (y0 - h).max(cy),
+                (x0 + 2 * w).min(cx + cw),
+                (y0 + 2 * h).min(cy + ch),
+            );
+            let before: Vec<u32> = (gy0..gy1)
+                .flat_map(|y| (gx0..gx1).map(move |x| (x, y)))
+                .map(|(x, y)| fb.get(x, y).0)
+                .collect();
+            galaxycraft::hd_sprites::draw_frame(
+                fb,
+                &img,
+                0,
+                sx,
+                sy,
+                s,
+                false,
+                None,
+                (cx, cy, cx + cw, cy + ch),
+            );
+            let mut k = 0;
+            for y in gy0..gy1 {
+                for x in gx0..gx1 {
+                    let (a, b) = (before[k], fb.get(x, y).0);
+                    k += 1;
+                    if a != b {
+                        fb.put(x, y, Rgb(a).blend(Rgb(b), 128));
+                    }
+                }
+            }
+        }
+        for y in y0.max(cy)..(y0 + h).min(cy + ch) {
+            for x in x0.max(cx)..(x0 + w).min(cx + cw) {
+                let free = tiles.as_ref().map_or(valid, |tl| {
+                    let i = (((y - y0) * th / h.max(1)).min(th - 1) * tw
+                        + ((x - x0) * tw / w.max(1)).min(tw - 1))
+                        as usize;
+                    tl.get(i).copied().unwrap_or(valid)
+                });
+                let (fr, fg, fb_) = if free {
+                    (0.62, 1.6, 0.62)
+                } else {
+                    (1.6, 0.62, 0.62)
+                };
+                let p = fb.get(x, y).0;
+                let ch = |v: u32, f: f32| ((v as f32 * f).round() as u32).min(255);
+                let out = ch((p >> 16) & 0xff, fr) << 16
+                    | ch((p >> 8) & 0xff, fg) << 8
+                    | ch(p & 0xff, fb_);
+                fb.put(x, y, Rgb(out));
+            }
+        }
     }
 }

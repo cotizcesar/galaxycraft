@@ -394,12 +394,16 @@ impl World {
             self.order_done(i);
             return;
         }
-        // Zerg structures (except the Hatchery, which creates creep) must be
-        // placed on creep; Protoss structures must be inside a Pylon field.
-        if is_zerg_building(unit_type)
-            && !matches!(unit_type, uid::HATCHERY | uid::EXTRACTOR)
-            && !self.has_creep_px(pos.0, pos.1)
-        {
+        // Zerg structures (except Hatchery, Extractor, Infested CC) must be
+        // placed entirely on creep; Terran and Protoss structures cannot
+        // touch creep; Protoss structures must be inside a Pylon field.
+        if !self.placement_creep_ok(unit_type, pos) {
+            let err = if self.data.unit(unit_type).requires_creep() {
+                SimError::RequiresCreep
+            } else {
+                SimError::InvalidTarget
+            };
+            self.push_order_error(self.units[i].owner, err);
             self.order_done(i);
             return;
         }
@@ -439,6 +443,7 @@ impl World {
             p.pay_gas(ty.gas_cost as i32);
         }
         let worker_is_drone = self.units[i].type_id == uid::DRONE;
+        let drone_hp = self.units[i].hp;
         let Ok(bidx) = self.spawn_px(owner, unit_type, pos.0, pos.1) else {
             self.order_done(i);
             return;
@@ -449,8 +454,20 @@ impl World {
         self.units[bidx].build_remaining = self.units[bidx].build_total;
         self.units[bidx].hp = (ty.hit_points_raw as i32 / 10).max(1);
         if worker_is_drone && is_zerg_building(unit_type) {
-            // The Drone is consumed by the structure it starts.
-            self.kill_unit(i);
+            // The Drone morphs into the structure without dying (`OpenBW
+            // order_DroneBuild`: morph_unit / hide, not kill_unit, so deaths
+            // and units_lost stay unchanged).
+            self.units[bidx].morph_prev_hp = drone_hp;
+            let drone_id = self.units[i].id;
+            self.remove_target_references(drone_id);
+            self.units[i].alive = false;
+            self.units[i].hp = 0;
+            self.units[i].order = Order::Die;
+            self.units[i].clear_mask_121();
+            self.units[i].clear_mask_123();
+            self.units[i].path.clear();
+            self.units[i].path_goal = None;
+            self.units[i].target = None;
         } else if self.units[i].type_id == uid::SCV && !is_protoss_building(unit_type) {
             // Retail Terran construction: the SCV stays on the building
             // (`Order::Construct`) until it completes.

@@ -182,6 +182,18 @@ impl UnitType {
         self.flags & 0x0010_0000 != 0
     }
 
+    /// `units.dat` flag 0x20000: structure must be placed on creep (all Zerg
+    /// buildings except Hatchery, Extractor, and Infested Command Center).
+    pub fn requires_creep(&self) -> bool {
+        self.flags & 0x0002_0000 != 0
+    }
+
+    /// `units.dat` flag 0x400: morphing an egg produces two units
+    /// (`OpenBW ut_two_units_in_one_egg`: Zergling and Scourge).
+    pub fn two_units_in_one_egg(&self) -> bool {
+        self.flags & 0x0000_0400 != 0
+    }
+
     /// `0x005b5c20`: organic flag (`units.dat` bit 0x10000).
     pub fn is_organic(&self) -> bool {
         self.flags & 0x0001_0000 != 0

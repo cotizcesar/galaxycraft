@@ -68,6 +68,20 @@ pub enum Cond {
     MergeArchon,
     /// `0x781090`: Dark Archon Meld (two Dark Templars).
     MergeDarkArchon,
+    /// `0x780cd0` / `0x780d00` / `0x780e70`: only while not burrowed.
+    NotBurrowed,
+    /// `0x780d60`: Drone Gather (not burrowed and not carrying).
+    NotBurrowedNotCarrying,
+    /// `0x780db0`: Drone Return Cargo (not burrowed and carrying).
+    NotBurrowedCarrying,
+    /// `0x780f20`: Drone Advanced Mutation (not burrowed and at least one
+    /// advanced structure has its requirements).
+    NotBurrowedAdvancedBuild,
+    /// `0x780cc0`: Hydralisk -> Lurker (not burrowed; disabled until Lurker
+    /// Aspect is researched).
+    MorphLurker,
+    /// `0x780e50`: Nydus Canal -> Place Nydus Exit (only while unlinked).
+    BuildNydusExit,
     Unclassified,
 }
 
@@ -101,6 +115,12 @@ impl Cond {
             0x780900 | 0x7809d0 => Cond::Decloak,
             0x781030 | 0x781050 => Cond::MergeArchon,
             0x781090 => Cond::MergeDarkArchon,
+            0x780cd0 | 0x780d00 | 0x780e70 => Cond::NotBurrowed,
+            0x780d60 => Cond::NotBurrowedNotCarrying,
+            0x780db0 => Cond::NotBurrowedCarrying,
+            0x780f20 => Cond::NotBurrowedAdvancedBuild,
+            0x780cc0 => Cond::MorphLurker,
+            0x780e50 => Cond::BuildNydusExit,
             _ => Cond::Unclassified,
         }
     }
@@ -168,9 +188,11 @@ pub enum Act {
     Nuke,
     /// `0x74d410`: Medic Heal.
     Heal,
-    /// `0x74d4e0`: Queen Infestation.
+    /// `0x74d4e0`: Queen Infestation (or Nydus Exit when `act_var == 134`).
     Infest,
-    /// `0x74d680`: Hatchery / Lair / Hive Spawn Larva.
+    /// `0x74d4e0` with `act_var == 134`: Place Nydus Canal Exit.
+    BuildNydusExit,
+    /// `0x74d680`: Hatchery / Lair / Hive Select Larva.
     SpawnLarva,
     /// `0x74d630`: Shield Battery recharge.
     RechargeShields,
@@ -185,6 +207,16 @@ pub enum Act {
 }
 
 impl Act {
+    /// Semantic action for a retail button row (distinguishes shared handlers
+    /// such as Queen Infest vs Nydus Exit on `0x74d4e0`).
+    pub fn of_button(b: &Button) -> Act {
+        if b.act == 0x74d4e0 && b.act_var == crate::ids::unit::NYDUS_CANAL {
+            Act::BuildNydusExit
+        } else {
+            Self::of(b.act)
+        }
+    }
+
     pub fn of(addr: u32) -> Act {
         match addr {
             0x74d1d0 | 0x74d230 | 0x74d2c0 | 0x74d620 | 0x74db80 => Act::Attack,
@@ -375,19 +407,44 @@ pub fn state(world: &World, unit: &SimUnit, b: &Button) -> Option<ButtonState> {
         Cond::Unburrow => on(unit.status.burrowed),
         Cond::Carrying => on(unit.carry > 0),
         Cond::NotCarrying => on(unit.carry == 0),
-        Cond::AdvancedBuild => on(set_of(242).iter().any(|a| {
+        Cond::AdvancedBuild => on(set_of(b.act_var as usize).iter().any(|a| {
             Cond::of(a.cond) == Cond::MakeUnit && world.has_requirements(unit.owner, a.cond_var)
         })),
+        Cond::NotBurrowed => on(!unit.status.burrowed),
+        Cond::NotBurrowedNotCarrying => on(!unit.status.burrowed && unit.carry == 0),
+        Cond::NotBurrowedCarrying => on(!unit.status.burrowed && unit.carry > 0),
+        Cond::NotBurrowedAdvancedBuild => on(!unit.status.burrowed
+            && set_of(b.act_var as usize).iter().any(|a| {
+                Cond::of(a.cond) == Cond::MakeUnit && world.has_requirements(unit.owner, a.cond_var)
+            })),
+        Cond::MorphLurker => {
+            if unit.status.burrowed {
+                None
+            } else if player.has_tech(crate::ids::tech::LURKER_ASPECT)
+                && world.has_requirements(unit.owner, b.cond_var)
+            {
+                Some(ButtonState::Enabled)
+            } else {
+                Some(ButtonState::Disabled)
+            }
+        }
+        Cond::BuildNydusExit => on(unit.nydus_exit.is_none()),
         Cond::Load => {
+            let can_overlord = unit.type_id != crate::ids::unit::OVERLORD
+                || player.upgrade_level(crate::ids::upgrade::VENTRAL_SACS) > 0;
             let used: i32 = unit
                 .cargo
                 .iter()
                 .filter_map(|id| world.unit(*id))
                 .map(|u| world.data.unit(u.type_id).space_required as i32)
                 .sum();
-            on(world.data.unit(unit.type_id).space_provided as i32 > used)
+            on(can_overlord && world.data.unit(unit.type_id).space_provided as i32 > used)
         }
-        Cond::Unload => on(!unit.cargo.is_empty()),
+        Cond::Unload => {
+            let can_overlord = unit.type_id != crate::ids::unit::OVERLORD
+                || player.upgrade_level(crate::ids::upgrade::VENTRAL_SACS) > 0;
+            on(can_overlord && !unit.cargo.is_empty())
+        }
         Cond::Hangar => on(true),
         Cond::Nuke => on(world.units.iter().any(|u| {
             u.alive

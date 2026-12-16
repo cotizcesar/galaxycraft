@@ -1805,7 +1805,7 @@ fn hatchery_larva_interval_is_37_status_updates() {
 }
 
 #[test]
-fn cancel_morph_returns_an_egg_to_its_larva() {
+fn cancel_morph_kills_the_egg_and_refunds_full_cost() {
     let mut w = open_world();
     let hatch = w.spawn(0, uid::HATCHERY, 320, 320).unwrap();
     w.units[hatch].completed = true;
@@ -1816,8 +1816,8 @@ fn cancel_morph_returns_an_egg_to_its_larva() {
     w.morph(id, uid::ZERGLING).unwrap();
     assert_eq!(w.units[larva].type_id, uid::EGG);
     w.cancel_morph(id).unwrap();
-    assert_eq!(w.units[larva].type_id, uid::LARVA);
-    assert!(w.units[larva].alive);
+    assert!(!w.units[larva].alive);
+    assert_eq!(w.players[0].minerals, 1000);
 }
 
 #[test]

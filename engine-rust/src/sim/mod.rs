@@ -107,9 +107,15 @@ pub const SPIDER_MINE_ARM_TICKS: i64 = SPIDER_MINE_WAIT_FRAMES + SPIDER_MINE_BUR
 pub const SPIDER_MINE_SEEK_PX: i32 = 96;
 pub const SPIDER_MINE_CHASE_PX: i32 = 576;
 pub const SPIDER_MINE_BLAST_PX: i32 = 30;
-/// Hatchery/Lair/Hive larva interval: 37 status updates (`0x25` reloaded by
-/// `0x5dfa06`), one status update every 8 logical ticks.
-pub const LARVA_SPAWN_TICKS: i32 = 37 * 8;
+/// Hatchery/Lair/Hive larva interval (OpenBW `secondary_order_SpawningLarva`):
+/// `0x25` (37) decrements on a 9-frame `order_process_timer` cycle, spawning
+/// on the 38th cycle (`38 * 9 = 342` frames; `0x5dfa06` reloads `0x25`, or
+/// `3` -> `4 * 9 = 36` when all spawn spots are blocked).
+pub const LARVA_SPAWN_TICKS: i32 = 38 * 9;
+pub const LARVA_RETRY_TICKS: i32 = 4 * 9;
+/// Queen infestation duration inside a Command Center (OpenBW
+/// `order_InfestingCommandCenter`: `remaining_build_time = 60`).
+pub const INFEST_TICKS: i32 = 60;
 /// Carrier/Reaver hangar limits before upgrades.
 pub const CARRIER_HANGAR: u8 = 4;
 pub const REAVER_HANGAR: u8 = 5;
@@ -538,6 +544,10 @@ pub struct Status {
     pub maelstrom_ticks: i32,
     pub disruption_ticks: i32,
     pub parasite: bool,
+    /// Per-player bitmask of who cast Parasite on this unit (OpenBW
+    /// `parasite_flags`).  `parasite` stays true whenever this mask is
+    /// non-zero.
+    pub parasite_mask: u16,
     /// `CUnit+0x121`: per-unit 8-bit mask, OR-merged on morph/merge
     /// (`0x005c1fe0`/`0x005c206d`).
     pub status_mask_121: u8,
@@ -629,6 +639,7 @@ impl Status {
             self.acid_spore_ticks = other.acid_spore_ticks;
         }
         self.parasite |= other.parasite;
+        self.parasite_mask |= other.parasite_mask;
         self.status_mask_121 |= other.status_mask_121;
         self.status_mask_123 |= other.status_mask_123;
     }
@@ -944,7 +955,15 @@ pub struct SimUnit {
     /// Resource capacity for mineral fields/geysers.
     pub resource_amount: i32,
     /// For Zerg eggs: the unit that will hatch when construction finishes.
+    /// For morphing Zerg buildings: the target building type while `type_id`
+    /// remains the source building (`OpenBW order_ZergBuildingMorph`).
     pub morph_to: Option<u16>,
+    /// Previous unit HP before morphing into a Zerg building/egg, restored on
+    /// cancel (`OpenBW previous_hp`).
+    pub morph_prev_hp: i32,
+    /// Active Queen infestation timer `(queen_id, ticks_remaining)` on a
+    /// Terran Command Center (`OpenBW order_InfestingCommandCenter`).
+    pub infesting: Option<(u32, i32)>,
     /// Last damage tick, for damage overlays/telemetry.
     pub last_damaged: u64,
     /// Trigger action 43 (Set Invincibility) or a UPRP invincible slot.
@@ -1824,6 +1843,8 @@ pub enum SimError {
     NotEnoughEnergy,
     /// A Protoss structure is outside every Pylon power field.
     Unpowered,
+    /// A Zerg structure that requires creep was placed off creep.
+    RequiresCreep,
     Unsupported,
 }
 
@@ -1980,44 +2001,7 @@ pub fn is_ghost_type(type_id: u16) -> bool {
     matches!(type_id, uid::GHOST | 16 | 99 | 100 | 104)
 }
 
-fn caster_can_cast(type_id: u16, spell: Spell) -> bool {
-    match spell {
-        Spell::StimPacks => is_marine_type(type_id) || is_firebat_type(type_id),
-        Spell::Lockdown => is_ghost_type(type_id),
-        Spell::EmpShockwave | Spell::DefensiveMatrix | Spell::Irradiate => {
-            type_id == uid::SCIENCE_VESSEL
-        }
-        // 19 = Jim Raynor's Vulture (Wasteland, Backwater Station).
-        Spell::SpiderMines => matches!(type_id, uid::VULTURE | 19),
-        Spell::ScannerSweep => type_id == uid::COMSAT_STATION,
-        Spell::TankSiegeMode => matches!(type_id, uid::SIEGE_TANK | uid::SIEGE_MODE),
-        Spell::YamatoGun => type_id == uid::BATTLECRUISER,
-        Spell::CloakingField => type_id == uid::WRAITH,
-        Spell::PersonnelCloaking => is_ghost_type(type_id),
-        Spell::Burrowing => matches!(
-            type_id,
-            uid::DRONE
-                | uid::ZERGLING
-                | uid::HYDRALISK
-                | uid::LURKER
-                | uid::DEFILER
-                | uid::INFESTED_TERRAN
-        ),
-        Spell::SpawnBroodlings | Spell::Ensnare | Spell::Parasite | Spell::Infestation => {
-            type_id == uid::QUEEN
-        }
-        Spell::DarkSwarm | Spell::Plague | Spell::Consume => type_id == uid::DEFILER,
-        Spell::PsionicStorm | Spell::Hallucination | Spell::ArchonWarp => {
-            type_id == uid::HIGH_TEMPLAR
-        }
-        Spell::Recall | Spell::StasisField => type_id == uid::ARBITER,
-        Spell::Restoration | Spell::OpticalFlare | Spell::Healing => type_id == uid::MEDIC,
-        Spell::DisruptionWeb => type_id == uid::CORSAIR,
-        Spell::MindControl | Spell::Feedback | Spell::Maelstrom => type_id == uid::DARK_ARCHON,
-        Spell::DarkArchonMeld => type_id == uid::DARK_TEMPLAR,
-        Spell::LurkerAspect => type_id == uid::HYDRALISK,
-    }
-}
+pub use spells::can_burrow;
 
 fn default_hangar_capacity(type_id: u16) -> u8 {
     match type_id {
@@ -2288,7 +2272,7 @@ fn is_terran_building(type_id: u16) -> bool {
 
 /// Zerg buildings are the contiguous block 130..=150 in `units.dat`
 /// (Infested Command Center through Extractor).
-fn is_zerg_building(type_id: u16) -> bool {
+pub fn is_zerg_building(type_id: u16) -> bool {
     (130..=150).contains(&type_id)
 }
 
@@ -2557,6 +2541,7 @@ mod lift;
 mod movement;
 mod nuke;
 mod orders;
+mod zerg;
 use lift::{addon_parent, can_lift_building, placement_rect};
 mod production;
 mod projectiles;

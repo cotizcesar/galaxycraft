@@ -44,6 +44,7 @@ impl World {
             || !self
                 .terrain
                 .footprint_buildable(rect.left, rect.top, rect.right, rect.bottom)
+            || !self.placement_creep_ok_ro(self.units[i].type_id, pos)
         {
             return Err(SimError::InvalidTarget);
         }
