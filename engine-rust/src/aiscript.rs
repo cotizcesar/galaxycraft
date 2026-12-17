@@ -316,7 +316,8 @@ pub struct CampaignAi {
     pub gencmd: Option<(i32, i32)>,
     /// defensebuild/defenseuse requests for (gg, ag, ga, aa).
     pub defense_requests: [Option<(u8, u16)>; 4],
-    pub defense_units: [Option<(u8, u16)>; 4],
+    /// `0x00634520`: per-slot `(gg, ag, ga, aa)` responder list (up to 20 entries).
+    pub defense_units: [Vec<u16>; 4],
     pub attack_prepared: bool,
     /// Queued `upgrade` / `tech` requests not started yet (requests.rs).
     pub pending_research: Vec<requests::Research>,
@@ -372,7 +373,7 @@ impl CampaignAi {
             child: false,
             gencmd: None,
             defense_requests: [None; 4],
-            defense_units: [None; 4],
+            defense_units: [const { Vec::new() }; 4],
             attack_prepared: false,
             pending_research: Vec::new(),
             build_requests: Vec::new(),
@@ -866,7 +867,7 @@ impl CampaignAi {
                     self.defense_units
                         .iter()
                         .flatten()
-                        .any(|(_, u)| self.count(world, *u) > 0)
+                        .any(|&u| self.count(world, u) > 0)
                         || self.defense_requests.iter().flatten().any(|(_, u)| {
                             self.count(world, *u) + self.training_count(world, *u) > 0
                         });
@@ -913,13 +914,19 @@ impl CampaignAi {
                 let idx = (ins.opcode - 23) as usize;
                 let qty = ins.byte(0).unwrap_or(1);
                 let unit = ins.word(1).unwrap_or(0);
-                self.defense_units[idx] = Some((qty, unit));
+                // Retail `0x00634520`: append `qty` (< 11) copies of `unit` (< 0xe4)
+                // up to 20 total entries per slot without overwriting earlier types.
+                if qty < 11 && unit < 0xe4 {
+                    let slot = &mut self.defense_units[idx];
+                    let room = 20usize.saturating_sub(slot.len());
+                    slot.extend(std::iter::repeat_n(unit, (qty as usize).min(room)));
+                }
                 self.pc += 1;
             }
             27..=30 => {
                 let idx = (ins.opcode - 27) as usize;
                 self.defense_requests[idx] = None;
-                self.defense_units[idx] = None;
+                self.defense_units[idx].clear();
                 self.pc += 1;
             }
             31 => {

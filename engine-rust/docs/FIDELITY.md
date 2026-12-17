@@ -270,7 +270,7 @@ working animations, cursors, cloak, fog memory.
 | cursor | SD | the classic GRP cursors, 128 px canvas centred on the pointer | **fixed** (HD art in SD) |
 | camera | edge scroll | the pointer on a screen edge scrolls | **fixed** (missing) |
 | SD | selection | ovals 561+ in the relation colour, blinking target, ground marker | **fixed** (a green circle; no marker) |
-| status | wireframe | sections turn yellow and red as hit points fall (`SimUnit::wireframe_randomizer`) | **fixed** (always green); section damage thresholds are an INFERENCE |
+| status | wireframe | sections turn yellow and red as hit points fall (`SimUnit::wireframe_randomizer`, retail `0x00794820` swap permutation + odd/even 10-band tables) | **fixed** |
 | selection | other players | a click on an enemy or neutral unit shows its stats | **fixed** |
 | fog | memory | scouted enemy buildings stay drawn, darkened, and on the minimap | **fixed** (they vanished) |
 | cloak | look | the background shows through, displaced | **changed** from a fade; the shift and tint are tuned by eye |

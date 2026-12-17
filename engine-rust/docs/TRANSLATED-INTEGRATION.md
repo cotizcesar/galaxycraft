@@ -243,3 +243,12 @@ call graph so those rows are no longer queued.  Waves are paused.
 
 +105 exact ledger functions (ledger 5631 -> 5736) in `client.rs` and `runtime.rs`.  Measurement wave: tier 3 translated 58 of 80 rows, tier 4 translated 47 of 100.  No rules-core counterpart; the helpers stay auditable reference code.
 
+## Phases 3–7: Ghidra Recovery, Direct Wiring & Waves 35–38 (2026-12-16)
+
+- **Ghidra deobfuscation & false-`NoReturn` recovery** (`DeobfuscateAndDecompile.java`, `FixFalseNoReturnAndDecompile.java`): reduced `decompile_failed` across `56128` functions from `622` to `416` and un-truncated `2,879` gameplay bodies.
+- **Waves 35–38** (`client/w35..w38`, `runtime/w35..w38`): `+149` pure reference translations (`+51`, `+44`, `+38`, `+16`, plus `+9` pre-existing citations recovered; ledger `5736 -> 5894`, Tiers 1–2 empty).
+- **Wired directly into gameplay & UI**:
+  - `0x0063bef0` / `0x005a57f0` / `0x005b6170` (`RescuePassive`): 8-tick Carry8 check, `±64 px` centre square vs rescuer box overlap, and grounded Resource Depot full-player rescue (`sim/alliances.rs`, `sim/step.rs`).
+  - `0x00794820` (`wireframe_states`): exact 8-bit `wireframe_randomizer` permutation cascade + odd/even 10-band `(hp * 9) / max_hp` tables (`ui_art.rs`, driven by `SimUnit::wireframe_randomizer`).
+  - `0x00634520` (`defenseuse_*`): per-slot 20-entry defender list accumulation (`aiscript.rs`, `aiscript/defend.rs`).
+

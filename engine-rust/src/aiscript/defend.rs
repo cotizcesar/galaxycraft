@@ -3,13 +3,12 @@
 use super::*;
 
 impl CampaignAi {
-    /// `defenseuse_gg/ag/ga/aa` (opcodes 23-26) name the units sent against
-    /// an enemy attacking the player; the slot is chosen by the layers of
-    /// the attacked unit and the attacker (g ground, a air).  INFERENCE on
-    /// the cadence (every 24 ticks) and on sending only idle defenders:
-    /// retail's defence manager is in the unreadable part of the corpus.
+    /// `defenseuse_gg/ag/ga/aa` (opcodes 23-26, `0x00634520`) append defender
+    /// types to each slot (up to 20 entries); the slot is chosen by the layers
+    /// of the attacked unit and the attacker (g ground, a air).  INFERENCE on
+    /// the cadence (every 24 ticks) and on sending only idle defenders.
     pub(super) fn defend(&mut self, world: &mut World) {
-        if self.defense_units.iter().all(Option::is_none)
+        if self.defense_units.iter().all(Vec::is_empty)
             || !(world.tick + self.player as u64).is_multiple_of(24)
         {
             return;
@@ -25,9 +24,10 @@ impl CampaignAi {
             return;
         };
         let slot = world.is_air_unit(victim) as usize + 2 * world.is_air_unit(attacker) as usize;
-        let Some((_, unit)) = self.defense_units[slot] else {
+        let units = &self.defense_units[slot];
+        if units.is_empty() {
             return;
-        };
+        }
         let target = world.units[attacker].id;
         let defenders: Vec<u32> = world
             .units
@@ -35,7 +35,7 @@ impl CampaignAi {
             .filter(|u| {
                 u.alive
                     && u.owner == me
-                    && u.type_id == unit
+                    && units.contains(&u.type_id)
                     && matches!(u.order, crate::sim::Order::Idle)
             })
             .map(|u| u.id)
@@ -96,5 +96,59 @@ impl CampaignAi {
         for (_, id) in near.into_iter().take(seats) {
             let _ = world.issue(id, crate::sim::Order::EnterTransport { transport: bid });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::GameData;
+    use crate::ids::unit as uid;
+    use crate::map::Terrain;
+    use std::sync::Arc;
+
+    #[test]
+    fn defenseuse_appends_multiple_types_per_slot_up_to_twenty() {
+        let mut world = World::new(
+            Arc::new(GameData::bundled().unwrap()),
+            Terrain::open(32, 32),
+            2,
+        );
+        // defenseuse_gg 2 Marine; defenseuse_gg 1 Firebat; wait 1000
+        let script = AiScript {
+            id: *b"Def2",
+            label: 1,
+            flags: 0,
+            code: vec![
+                23, 2, 0, 0, // Marine
+                23, 1, 32, 0, // Firebat
+                3, 232, 3,
+            ],
+            external: false,
+            base: 0,
+        };
+        let mut ai = CampaignAi::new(0, &script);
+        ai.update(&mut world, None);
+        assert_eq!(
+            ai.defense_units[0],
+            vec![uid::MARINE, uid::MARINE, uid::FIREBAT]
+        );
+
+        let marine = world.spawn_px(0, uid::MARINE, 300, 300).unwrap();
+        let firebat = world.spawn_px(0, uid::FIREBAT, 320, 300).unwrap();
+        let depot = world.spawn_px(0, uid::COMMAND_CENTER, 200, 200).unwrap();
+        let intruder = world.spawn_px(1, uid::ZERGLING, 240, 240).unwrap();
+        world.units[intruder].target = Some(world.units[depot].id);
+
+        world.tick = 24; // (24 + player 0) % 24 == 0
+        ai.defend(&mut world);
+        assert!(matches!(
+            world.units[marine].order,
+            crate::sim::Order::AttackUnit { .. }
+        ));
+        assert!(matches!(
+            world.units[firebat].order,
+            crate::sim::Order::AttackUnit { .. }
+        ));
     }
 }

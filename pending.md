@@ -43,9 +43,10 @@ on screen.
   (see `engine-rust/docs/CAMPAIGN-TERRAN.md`); a normal play-through
   (difficulty under player pressure) is not checked.
 - **Campaign AI defence response** (`CampaignAi::defend`) timing and
-  sending only idle defenders are inference (`defenseuse_*` opcodes
-  register defenders via `FUN_00634520`), as is the `attack_prepare`
-  gathering point (a third of the way to the target in
+  sending only idle defenders are inference (multi-entry `defenseuse_*`
+  slots up to 20 entries per `0x00634520` are now wired in `aiscript.rs` /
+  `aiscript/defend.rs`), as is the `attack_prepare` gathering point (a
+  third of the way to the target in
   `engine-rust/src/aiscript/attack_prep.rs`); only Desperate Alliance's
   first wave is matched to retail.
 - **The Trump Card's Control Tower** `(1376, 1056)` is hit from the east

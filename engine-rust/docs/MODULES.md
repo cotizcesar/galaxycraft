@@ -15,11 +15,11 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `ai_recovered/translated/a88.rs` | 1441 |  |
 | `ai_recovered/translated/mod.rs` | 15 |  |
 | `aiscript/attack_prep.rs` | 151 | `attack_prepare`: build the attack party and gather it towards the target. |
-| `aiscript/defend.rs` | 100 | The campaign AI's defence response. |
+| `aiscript/defend.rs` | 154 | The campaign AI's defence response. |
 | `aiscript/melee.rs` | 284 | Retail skirmish computers: each runs its race's Brood War melee script |
 | `aiscript/requests.rs` | 282 | `build`, `upgrade` / `tech`, `defensebuild_*`: queued town requests. |
 | `aiscript/tests.rs` | 591 |  |
-| `aiscript.rs` | 2248 | `scripts\aiscript.bin` / `scripts\bwscript.bin` reader. |
+| `aiscript.rs` | 2255 | `scripts\aiscript.bin` / `scripts\bwscript.bin` reader. |
 | `audio.rs` | 3042 | Retail sound effects and a small software mixer. |
 | `bin/sc_animsheet.rs` | 126 | Dump frame contact sheets from Remastered HD animation containers. |
 | `bin/sc_assets.rs` | 561 | Verify and materialise the retail installation without redistributing it. |
@@ -75,7 +75,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `campaign.rs` | 652 | Retail campaign missions and the pre-mission briefing screens. |
 | `campaign_progress.rs` | 973 | Campaign selection logic of the retail episode screen (`glucmpgn` / |
 | `cinematic.rs` | 307 | Streaming playback of the retail WebM cinematics. |
-| `client/mod.rs` | 92 | Recovered client/UI translations that do not belong to the rules core. |
+| `client/mod.rs` | 94 | Recovered client/UI translations that do not belong to the rules core. |
 | `client/translated/a15.rs` | 252 |  |
 | `client/translated/a16.rs` | 694 |  |
 | `client/translated/a17.rs` | 413 |  |
@@ -143,7 +143,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `replay_tests.rs` | 181 |  |
 | `retail.rs` | 2632 | Read-only access to the retail StarCraft installation. |
 | `retail_replay.rs` | 662 | Reader for the retail StarCraft Remastered `.rep` container. |
-| `runtime/mod.rs` | 89 | Runtime/library translations recovered from the shipped image. |
+| `runtime/mod.rs` | 91 | Runtime/library translations recovered from the shipped image. |
 | `runtime/translated/a41.rs` | 811 |  |
 | `runtime/translated/a42.rs` | 564 |  |
 | `runtime/translated/a43.rs` | 1500 |  |
@@ -198,7 +198,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `trigger/queries.rs` | 57 | Read-only queries on the trigger state: locations and which triggers |
 | `trigger.rs` | 4885 | CHK trigger parsing and a deterministic subset of the trigger VM. |
 | `ui.rs` | 383 | Retail Remastered `.ui.json` dialog layouts. |
-| `ui_art.rs` | 1297 | Retail UI art bindings: console plates, command buttons, wireframes, |
+| `ui_art.rs` | 1325 | Retail UI art bindings: console plates, command buttons, wireframes, |
 | `unit_anim.rs` | 1439 | Render-side iscript animation: unit poses (walking, attacking), bullets in |
 | `unit_anim_spells.rs` | 81 | Protoss and Terran/Zerg spell-cue dispatch and status overlays for [`super::WorldAnimator`]. |
 | `unit_anim_tests.rs` | 71 |  |
@@ -211,6 +211,6 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | directory | files | lines |
 |---|---|---|
 | `ai_recovered/wNN/` | 5 | 2530 |
-| `client/wNN/` | 123 | 37258 |
-| `runtime/wNN/` | 544 | 81626 |
+| `client/wNN/` | 124 | 37599 |
+| `runtime/wNN/` | 545 | 82098 |
 | `sim/translated/wNN/` | 56 | 23867 |
