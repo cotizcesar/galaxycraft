@@ -14,20 +14,14 @@ pub fn tunit_ramps(pcx: &[u8]) -> Option<Vec<[Rgb; 8]>> {
         return None;
     }
     let bpl = u16::from_le_bytes([pcx[66], pcx[67]]) as usize;
-    let mut row = Vec::with_capacity(bpl);
-    let mut i = 128;
-    while row.len() < bpl && i < pcx.len() - 769 {
-        let v = pcx[i];
-        i += 1;
-        if v >= 0xc0 {
-            let n = (v & 0x3f) as usize;
-            let c = *pcx.get(i)?;
-            i += 1;
-            row.extend(std::iter::repeat_n(c, n));
-        } else {
-            row.push(v);
-        }
-    }
+    let mut row = vec![0u8; bpl];
+    crate::runtime::w26a13_pcx_rle_decode(
+        &mut row,
+        &pcx[128..pcx.len() - 769],
+        bpl as u32,
+        bpl as u32,
+        1,
+    );
     let pal = &pcx[pcx.len() - 768..];
     let ramps = row
         .as_chunks::<8>()

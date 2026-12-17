@@ -541,9 +541,16 @@ impl App {
         // (scripts step whole frames).
         let k = self.frame_dt.map_or(1.0, |dt| (dt * 60.0).clamp(0.0, 4.0));
         let key = scroll_rate(self.game_options.key_scroll);
+        let (ax, ay) = galaxycraft::client::w31a08_scroll_direction(None, &|vk| match vk {
+            0x25 => input.left,
+            0x26 => input.up,
+            0x27 => input.right,
+            0x28 => input.down,
+            _ => false,
+        });
         let (mut dx, mut dy) = (input.pan.0 as f32, input.pan.1 as f32);
-        dx += key * (input.right as i32 - input.left as i32) as f32;
-        dy += key * (input.down as i32 - input.up as i32) as f32;
+        dx += key * ax as f32;
+        dy += key * ay as f32;
         // Mouse at a screen edge, at the Mouse Scroll slider's rate.
         if let Some(dir) = self.edge_scroll {
             let step = scroll_rate(self.game_options.mouse_scroll);
