@@ -35,7 +35,7 @@ wire it into the engine**.  Read this file first, then
 | ledger `translated` | 5894 of 56128 functions |
 | `decompiled_uncited` | 49548 (only ~0.037k tier-3 rows left) |
 | `decompile_failed` | 416 — down from 560 after Phase 5–6 Ghidra deobfuscation & `NoReturn` cleanup |
-| tests | `cargo test --lib` 4945 pass; `cargo test` 5389 pass |
+| tests | `cargo test --lib` 4946 pass; `cargo test` 5390 pass |
 | next wave | 39 (tiers 1-2 empty; 37 newly exposed tier-3 rows, then tier 4: measured yield 47% per row; see yield note) |
 
 Triage of the 49548 uncited rows (`scripts/triage_corpus.py`):
