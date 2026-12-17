@@ -75,7 +75,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `campaign.rs` | 652 | Retail campaign missions and the pre-mission briefing screens. |
 | `campaign_progress.rs` | 973 | Campaign selection logic of the retail episode screen (`glucmpgn` / |
 | `cinematic.rs` | 307 | Streaming playback of the retail WebM cinematics. |
-| `client/mod.rs` | 92 | Recovered client/UI translations that do not belong to the rules core. |
+| `client/mod.rs` | 94 | Recovered client/UI translations that do not belong to the rules core. |
 | `client/translated/a15.rs` | 252 |  |
 | `client/translated/a16.rs` | 694 |  |
 | `client/translated/a17.rs` | 413 |  |
@@ -143,7 +143,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `replay_tests.rs` | 181 |  |
 | `retail.rs` | 2632 | Read-only access to the retail StarCraft installation. |
 | `retail_replay.rs` | 662 | Reader for the retail StarCraft Remastered `.rep` container. |
-| `runtime/mod.rs` | 89 | Runtime/library translations recovered from the shipped image. |
+| `runtime/mod.rs` | 91 | Runtime/library translations recovered from the shipped image. |
 | `runtime/translated/a41.rs` | 811 |  |
 | `runtime/translated/a42.rs` | 564 |  |
 | `runtime/translated/a43.rs` | 1500 |  |
@@ -211,6 +211,6 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | directory | files | lines |
 |---|---|---|
 | `ai_recovered/wNN/` | 5 | 2530 |
-| `client/wNN/` | 123 | 37258 |
-| `runtime/wNN/` | 544 | 81626 |
+| `client/wNN/` | 124 | 37599 |
+| `runtime/wNN/` | 545 | 82098 |
 | `sim/translated/wNN/` | 56 | 23867 |
