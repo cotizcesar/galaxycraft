@@ -36,6 +36,8 @@ impl World {
         };
         if !self.units[tidx].alive
             || !self.units[tidx].completed
+            || self.units[tidx].status.hallucination
+            || self.units[i].status.hallucination
             || tidx == i
             || self.units[tidx].owner != self.units[i].owner
             || self.data.unit(self.units[i].type_id).is_building()
@@ -85,24 +87,23 @@ impl World {
         let target_type = self.units[tidx].type_id;
         let owner = self.units[i].owner;
 
-        // Nydus Canal: the unit travels to the paired canal instead of being
-        // stored.  Order 45 (Enter Nydus Canal) uses this path.
+        // Nydus Canal (`OpenBW unit_can_enter_nydus` / `order_EnterNydusCanal`):
+        // only own Zerg ground units may enter, and only to the explicitly
+        // linked partner canal.
         if is_nydus_canal_type(target_type) {
-            let paired = self.units[tidx]
-                .nydus_exit
+            let is_zerg_ground = !self.is_air_unit(i)
+                && !self.units[i].status.burrowed
+                && !self.data.unit(self.units[i].type_id).is_building()
+                && self.unit_race_class(self.units[i].type_id) == 0;
+            let exit = is_zerg_ground
+                .then_some(self.units[tidx].nydus_exit)
+                .flatten()
                 .and_then(|id| self.index_of(id))
                 .filter(|&e| self.units[e].alive && self.units[e].completed);
-            let exit = paired.or_else(|| {
-                self.units.iter().position(|u| {
-                    u.alive
-                        && u.completed
-                        && u.owner == owner
-                        && is_nydus_canal_type(u.type_id)
-                        && u.id != transport
-                })
-            });
             if let Some(e) = exit {
-                let (ex, ey) = self.exit_position(e);
+                let (ex, ey) = self
+                    .free_spot_near(i, (self.units[e].x, self.units[e].y))
+                    .unwrap_or_else(|| self.exit_position(e));
                 self.units[i].x = ex;
                 self.units[i].y = ey;
                 self.units[i].path.clear();
@@ -122,6 +123,12 @@ impl World {
                 return;
             }
         } else {
+            if target_type == uid::OVERLORD
+                && self.players[owner as usize].upgrade_level(upgrade::VENTRAL_SACS) == 0
+            {
+                self.order_done(i);
+                return;
+            }
             let capacity = self.data.unit(target_type).space_provided as i32;
             // Translation batch 33 (`0x005d5ea0`): cargo space already used.
             let used = self.a33_cargo_used_space(transport);
@@ -207,12 +214,16 @@ impl World {
             self.units[j].y = y;
             if !building {
                 let ty = self.data.unit(self.units[j].type_id).clone();
-                let cooldown = [self.data.ground_weapon(&ty), self.data.air_weapon(&ty)]
+                let mut cooldown = [self.data.ground_weapon(&ty), self.data.air_weapon(&ty)]
                     .into_iter()
                     .flatten()
                     .map(|w| self.modified_cooldown(j, w))
                     .max()
                     .unwrap_or(0);
+                if matches!(self.units[j].type_id, uid::REAVER | 81) {
+                    cooldown = cooldown.max(30);
+                    self.units[j].special_cooldown = self.units[j].special_cooldown.max(30);
+                }
                 self.units[j].cooldown = self.units[j].cooldown.max(cooldown);
             }
         }

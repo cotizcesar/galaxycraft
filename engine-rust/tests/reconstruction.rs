@@ -821,6 +821,9 @@ fn queen_infestation_converts_a_damaged_command_center() {
     world
         .cast(q_id, Spell::Infestation, SpellTarget::Unit(cc_id))
         .unwrap();
+    for _ in 0..70 {
+        world.step();
+    }
     assert_eq!(world.units[cc].type_id, uid::INFESTED_COMMAND_CENTER);
     assert_eq!(world.units[cc].owner, 1);
     // The infested Command Center trains Infested Terrans.
@@ -983,10 +986,24 @@ fn terran_addons_attach_to_their_parent_and_die_with_it() {
     world.land_building(cc_id, (16 * 32, 16 * 32)).unwrap();
     assert_eq!(world.units[cc].addon, Some(addon_id));
     assert!(world.units[addon].addon_attached);
-    // Destroying the Command Center destroys the attached add-on.
+    // Destroying a parent with a completed add-on leaves the add-on alive
+    // as neutral; destroying a parent whose add-on is still under
+    // construction kills the incomplete add-on.
     let hp = world.units[cc].hp;
     world.damage_unit(cc_id, hp).unwrap();
-    assert!(!world.units[addon].alive);
+    assert!(world.units[addon].alive);
+    assert_eq!(world.units[addon].owner, galaxycraft::sim::NEUTRAL_PLAYER);
+    assert!(!world.units[addon].addon_attached);
+
+    let fac = world.spawn_px(0, uid::FACTORY, 24 * 32, 16 * 32).unwrap();
+    let fac_id = world.units[fac].id;
+    world.build_addon(fac_id, uid::MACHINE_SHOP).unwrap();
+    let inc_id = world.units[fac].addon.unwrap();
+    let inc = world.index_of(inc_id).unwrap();
+    assert!(!world.units[inc].completed);
+    let fac_hp = world.units[fac].hp;
+    world.damage_unit(fac_id, fac_hp).unwrap();
+    assert!(!world.units[inc].alive);
 }
 
 #[test]
@@ -1001,12 +1018,14 @@ fn zerg_building_morphs_keep_the_structure_and_consume_drones() {
         .unwrap();
     let hatch_id = world.units[hatch].id;
     world.morph_building(hatch_id, uid::LAIR).unwrap();
-    assert_eq!(world.units[hatch].type_id, uid::LAIR);
+    assert_eq!(world.units[hatch].type_id, uid::HATCHERY);
+    assert_eq!(world.units[hatch].morph_to, Some(uid::LAIR));
     assert!(!world.units[hatch].completed, "the Lair is morphing");
     let ticks = world.units[hatch].build_total;
     for _ in 0..ticks {
         world.step();
     }
+    assert_eq!(world.units[hatch].type_id, uid::LAIR);
     assert!(world.units[hatch].completed);
     // A Lair cannot become a Hive without a Queen's Nest.
     assert_eq!(
@@ -1053,6 +1072,7 @@ fn lurker_aspect_morphs_a_hydralisk_through_an_egg() {
     world.players[0].minerals = 1000;
     world.players[0].gas = 1000;
     world.players[0].techs[tech::LURKER_ASPECT as usize] = true;
+    let _overlord = world.spawn_px(0, uid::OVERLORD, 20 * 32, 16 * 32).unwrap();
     let hydra = world.spawn_px(0, uid::HYDRALISK, 16 * 32, 16 * 32).unwrap();
     let id = world.units[hydra].id;
     world
@@ -1299,6 +1319,8 @@ fn nydus_canal_teleports_to_the_paired_canal() {
     let a_id = world.units[a].id;
     let b_id = world.units[b].id;
     let z_id = world.units[z].id;
+    world.units[a].nydus_exit = Some(b_id);
+    world.units[b].nydus_exit = Some(a_id);
     world
         .issue(z_id, Order::EnterTransport { transport: a_id })
         .unwrap();
@@ -1318,6 +1340,7 @@ fn nydus_canal_teleports_to_the_paired_canal() {
 #[test]
 fn shield_battery_converts_energy_into_two_shields_per_point() {
     let mut world = World::new(Arc::new(data()), Terrain::open(32, 32), 2);
+    let _pylon = world.spawn_px(0, uid::PYLON, 96, 128).unwrap();
     let battery = world.spawn_px(0, uid::SHIELD_BATTERY, 128, 128).unwrap();
     let zealot = world.spawn_px(0, uid::ZEALOT, 140, 128).unwrap();
     let b_id = world.units[battery].id;

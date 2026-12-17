@@ -382,7 +382,12 @@ impl World {
         {
             return;
         }
-        // OpenBW `unit_is_immovable_attacker`: a burrowed Lurker attacks
+        if matches!(order, Order::AttackUnit { .. } | Order::AttackMove { .. })
+            && self.data.unit(self.units[i].type_id).is_building()
+            && (!self.units[i].completed || !self.building_powered(i))
+        {
+            return;
+        }
         // in place (its target if in range, else whatever it acquires).
         if self.units[i].status.burrowed
             && self.units[i].type_id == uid::LURKER
@@ -430,7 +435,7 @@ impl World {
                 }
                 if think && let Some(target) = self.acquire_target(i) {
                     self.units[i].resume_order = Some(Order::AttackMove { pos });
-                    if self.units[i].type_id == uid::CARRIER {
+                    if matches!(self.units[i].type_id, uid::CARRIER | 82) {
                         self.units[i].special_cooldown = 0x3c;
                     }
                     self.units[i].order = Order::AttackUnit { target };
@@ -583,9 +588,10 @@ impl World {
                     if self.advance_lift_phase(i) {
                         let ground = (self.units[i].x / fp(1), self.units[i].y / fp(1));
                         if self.land_building(id, ground).is_err() {
-                            // Blocked at the last moment: back up and stay
-                            // in the air.
-                            self.units[i].y -= fp(crate::unit_anim::LIFT_HEIGHT);
+                            // Blocked at the last moment: lift back up smoothly.
+                            self.units[i].order = Order::Lift;
+                            self.units[i].lift_phase = Some((false, 0));
+                            return;
                         }
                         self.order_done(i);
                     }
@@ -647,9 +653,12 @@ impl World {
         let ty = self.data.unit(self.units[i].type_id).clone();
         if ty.is_building() {
             // Defensive buildings (Missile Turret, Photon Cannon, Sunken and
-            // Spore Colony) acquire and fire while stationary; economic
-            // buildings have no weapon and stay idle.
-            if let Some(target) = self.acquire_target(i) {
+            // Spore Colony) acquire and fire while complete and powered;
+            // economic buildings have no weapon and stay idle.
+            if self.units[i].completed
+                && self.building_powered(i)
+                && let Some(target) = self.acquire_target(i)
+            {
                 self.attack_target_no_move(i, target);
             }
             return;
@@ -662,6 +671,13 @@ impl World {
             || self.units[i].type_id == uid::SPIDER_MINE
         {
             return;
+        }
+        if let Some(target) = self.units[i].target {
+            if self.can_pursue_idle_target(i, target) {
+                self.attack_target(i, target);
+                return;
+            }
+            self.units[i].target = None;
         }
         if let Some(target) = self.acquire_target(i) {
             self.attack_target(i, target);
@@ -679,5 +695,35 @@ impl World {
         for &id in unit_ids {
             let _ = self.issue(id, Order::AttackMove { pos });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::GameData;
+    use crate::map::Terrain;
+    use std::sync::Arc;
+
+    #[test]
+    fn idle_guard_keeps_pursuit_over_detour_and_drops_beyond_leash() {
+        let data = Arc::new(GameData::bundled().unwrap());
+        let mut w = World::new(data, Terrain::open(64, 64), 2);
+        let tank = w.spawn_px(0, uid::SIEGE_TANK, 1000, 1000).unwrap();
+        let target = w.spawn_px(1, uid::MARINE, 760, 1000).unwrap();
+        let tid = w.units[target].id;
+        assert_eq!(w.acquire_target(tank), Some(tid));
+        w.units[tank].target = Some(tid);
+
+        // Detour slightly outside 256 px target_acquisition_range stays within leash.
+        w.units[tank].x = 1080 * fp(1);
+        assert!(w.can_pursue_idle_target(tank, tid));
+        assert_eq!(w.acquire_target(tank), None);
+
+        // Beyond sight/acquisition + 160 px leash drops target on idle guard tick.
+        w.units[tank].x = 1400 * fp(1);
+        assert!(!w.can_pursue_idle_target(tank, tid));
+        w.order_idle(tank);
+        assert_eq!(w.units[tank].target, None);
     }
 }

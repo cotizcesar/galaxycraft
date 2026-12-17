@@ -8,8 +8,17 @@ impl App {
     /// detected, except detectors (an Observer is drawn as usual).
     pub(super) fn own_see_through(&self, i: usize) -> bool {
         let u = &self.world.units[i];
-        u.status.cloaked
+        (u.status.cloaked || u.status.passively_cloaked)
             && u.owner as usize == self.local_player
+            && !self.data.unit(u.type_id).is_detector()
+    }
+
+    /// Whether unit `i` is a detected cloaked unit of another player (drawn
+    /// refracted over displaced terrain in both SD and HD).
+    pub(super) fn enemy_cloaked(&self, i: usize) -> bool {
+        let u = &self.world.units[i];
+        (u.status.cloaked || u.status.passively_cloaked)
+            && u.owner as usize != self.local_player
             && !self.data.unit(u.type_id).is_detector()
     }
 

@@ -1003,6 +1003,7 @@ impl GameSetup {
             }
             p.vision_from = 0;
         }
+        world.sync_alliances_from_teams();
         if team_game {
             for i in 0..self.slots.len().min(world.players.len()) {
                 let mask = self

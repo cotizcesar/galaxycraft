@@ -37,7 +37,9 @@ impl World {
             }
         }
         for u in &self.units {
-            if !u.alive || !u.completed || !is_creep_source(u.type_id) {
+            let operational =
+                u.completed || (u.morph_to.is_some() && self.data.unit(u.type_id).is_building());
+            if !u.alive || !operational || !is_creep_source(u.type_id) {
                 continue;
             }
             // Retail `spread_creep_completely` (OpenBW): seed the footprint,
@@ -198,6 +200,57 @@ impl World {
         self.has_creep_tile(x.div_euclid(32), y.div_euclid(32))
     }
 
+    /// Read-only creep lookup for `&self` queries (`landing_blocked`,
+    /// `placement_tiles`); callers mutating the world ensure `rebuild_creep`
+    /// has run.
+    pub(super) fn has_creep_tile_ro(&self, tx: i32, ty: i32) -> bool {
+        let w = self.terrain.width as i32;
+        let h = self.terrain.height as i32;
+        if tx < 0 || ty < 0 || tx >= w || ty >= h {
+            return false;
+        }
+        self.creep[(ty * w + tx) as usize]
+    }
+
+    pub(super) fn footprint_creep_ro(&self, type_id: u16, centre: (i32, i32)) -> (bool, bool) {
+        let rect = placement_rect(self.data.unit(type_id), centre);
+        let tx0 = rect.left.div_euclid(32);
+        let ty0 = rect.top.div_euclid(32);
+        let tx1 = (rect.right - 1).div_euclid(32);
+        let ty1 = (rect.bottom - 1).div_euclid(32);
+        let mut all = true;
+        let mut any = false;
+        for ty in ty0..=ty1 {
+            for tx in tx0..=tx1 {
+                let c = self.has_creep_tile_ro(tx, ty);
+                all &= c;
+                any |= c;
+            }
+        }
+        (all, any)
+    }
+
+    /// Retail creep rule for building placement and Terran landing
+    /// (`OpenBW can_place_building`): buildings with `requires_creep` need
+    /// creep under every tile of their placement box; non-Zerg buildings
+    /// cannot touch creep on any tile; Hatchery, Extractor, and Infested CC
+    /// are exempt.
+    pub(super) fn placement_creep_ok(&mut self, type_id: u16, centre: (i32, i32)) -> bool {
+        self.rebuild_creep();
+        self.placement_creep_ok_ro(type_id, centre)
+    }
+
+    pub(super) fn placement_creep_ok_ro(&self, type_id: u16, centre: (i32, i32)) -> bool {
+        let (all, any) = self.footprint_creep_ro(type_id, centre);
+        if self.data.unit(type_id).requires_creep() {
+            all
+        } else if !is_zerg_building(type_id) && !is_gas_building(type_id) {
+            !any
+        } else {
+            true
+        }
+    }
+
     /// Protoss power field: a point is powered by one of `owner`'s
     /// completed Pylons when it falls in that Pylon's psi field
     /// ([`psi_field_covers`]).  It was a 12 x 12 tile square that any
@@ -212,13 +265,11 @@ impl World {
         })
     }
 
-    /// A Protoss building functions only inside a power field.  Nexus and
-    /// Pylon (the field providers) and the Assimilator are exempt.
+    /// A Protoss building functions only inside a power field when `units.dat`
+    /// sets `flag_requires_psionic_matrix`.
     pub fn building_powered(&self, i: usize) -> bool {
         let u = &self.units[i];
-        if !is_protoss_building(u.type_id)
-            || matches!(u.type_id, uid::NEXUS | uid::PYLON | uid::ASSIMILATOR)
-        {
+        if !self.data.unit(u.type_id).requires_psi() {
             return true;
         }
         self.has_power_px(u.owner, u.x / fp(1), u.y / fp(1))

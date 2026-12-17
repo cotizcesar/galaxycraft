@@ -1275,4 +1275,23 @@ mod wireframe_state_tests {
             (0..32).any(|seed| wireframe_states(80, 100, seed) != wireframe_states(80, 100, 7));
         assert!(differ);
     }
+
+    #[test]
+    fn spawned_units_get_varied_wireframe_randomizers() {
+        let data = std::sync::Arc::new(crate::data::GameData::bundled().unwrap());
+        let mut world = crate::sim::World::new(data, crate::map::Terrain::open(32, 32), 2);
+        let mut seeds = Vec::new();
+        for k in 0..8 {
+            let idx = world
+                .spawn_px(0, crate::ids::unit::MARINE, 200 + k * 40, 200)
+                .unwrap();
+            seeds.push(world.units[idx].wireframe_randomizer);
+        }
+        assert!(seeds.windows(2).any(|w| w[0] != w[1]));
+        let states: Vec<[u8; 4]> = seeds
+            .iter()
+            .map(|&s| wireframe_states(30, 40, s as u32))
+            .collect();
+        assert!(states.iter().any(|&st| st != states[0]));
+    }
 }

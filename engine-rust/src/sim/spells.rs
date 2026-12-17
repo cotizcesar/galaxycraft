@@ -17,12 +17,13 @@ impl World {
     /// `status.burrowed`.
     pub(super) fn order_burrow(&mut self, i: usize, burrow: bool) {
         if burrow {
-            // OpenBW (`unit_can_use_tech` for Burrowing): the Lurker and
-            // heroes burrow without the research.
+            // OpenBW (`unit_can_use_tech` for Burrowing): only burrow-capable
+            // Zerg types; Lurker and heroes burrow without the research.
             let ty = self.units[i].type_id;
-            if ty != uid::LURKER
-                && !self.data.unit(ty).is_hero()
-                && !self.players[self.units[i].owner as usize].has_tech(tech_id::BURROWING)
+            if !can_burrow(ty)
+                || (ty != uid::LURKER
+                    && !self.data.unit(ty).is_hero()
+                    && !self.players[self.units[i].owner as usize].has_tech(tech_id::BURROWING))
             {
                 self.order_done(i);
                 return;
@@ -149,10 +150,18 @@ impl World {
         if b == t || !self.units[b].alive || !self.units[t].alive {
             return false;
         }
-        if self.units[b].owner != self.units[t].owner {
+        if self.units[b].owner != self.units[t].owner
+            || !self.units[t].completed
+            || self.units[t].status.hallucination
+            || self.units[t].in_transport.is_some()
+        {
             return false;
         }
-        self.data.unit(self.units[t].type_id).has_shields
+        let tty = self.data.unit(self.units[t].type_id);
+        !tty.is_building()
+            && tty.has_shields
+            && self.unit_race_class(self.units[t].type_id) == 2
+            && !matches!(self.units[t].type_id, uid::INTERCEPTOR | uid::SCARAB)
     }
 
     /// Shield Battery recharge (orders 66/67, `0x005d4700`).  The classic ability converts
@@ -182,7 +191,10 @@ impl World {
     ) -> Result<i32, SimError> {
         let b = self.index_of(battery_id).ok_or(SimError::BadUnit)?;
         let t = self.index_of(target_id).ok_or(SimError::BadUnit)?;
-        if self.units[b].type_id != uid::SHIELD_BATTERY || !self.units[b].completed {
+        if self.units[b].type_id != uid::SHIELD_BATTERY
+            || !self.units[b].completed
+            || !self.building_powered(b)
+        {
             return Err(SimError::InvalidTarget);
         }
         if !self.units[b].alive || !self.units[t].alive {
@@ -199,16 +211,19 @@ impl World {
         if self.units[t].shields >= max {
             return Ok(0);
         }
-        if self.units[b].energy <= 0 {
+        let avail_e = self.units[b].energy_fixed();
+        if avail_e <= 0 {
             return Err(SimError::NotEnoughEnergy);
         }
         let need = max - self.units[t].shields;
-        let restore_fp = need.min(self.units[b].energy * fp(2));
-        let energy_used = (restore_fp + fp(2) - 1) / fp(2);
-        self.units[t].shields += restore_fp;
-        self.units[b].energy -= energy_used;
+        let restore_fp = need.min(avail_e * 2);
+        let energy_used = ((restore_fp + 1) / 2).min(avail_e);
+        self.units[t].shields = (self.units[t].shields + restore_fp).min(max);
+        self.units[b].spend_energy_fixed(energy_used);
         // `0x005d4700`: mark the target as recharged for this tick.
         self.units[t].shield_recharged = true;
+        let tid = self.units[t].id;
+        self.push_spell_cue(SpellCueKind::RechargeShields, tid);
         Ok(restore_fp / fp(1))
     }
 
@@ -274,10 +289,27 @@ impl World {
         // building; they are implicit abilities of their caster.
         let implicit = matches!(
             spell,
-            Spell::Healing | Spell::ScannerSweep | Spell::ArchonWarp | Spell::DarkArchonMeld
+            Spell::Healing
+                | Spell::ScannerSweep
+                | Spell::Feedback
+                | Spell::ArchonWarp
+                | Spell::DarkArchonMeld
+                | Spell::Parasite
+                | Spell::Infestation
+                | Spell::DarkSwarm
         );
         if !self.players[owner].has_tech(tech_id) && !implicit && !hero {
             return Err(SimError::MissingTech);
+        }
+        if !self.units[i].alive
+            || !self.units[i].completed
+            || self.units[i].status.hallucination
+            || self.units[i].status.burrowed
+            || self.units[i].status.lockdown_ticks > 0
+            || self.units[i].status.stasis_ticks > 0
+            || self.units[i].status.maelstrom_ticks > 0
+        {
+            return Err(SimError::Unsupported);
         }
         if spell == Spell::SpiderMines && self.units[i].hangar == 0 {
             return Err(SimError::QueueFull);
@@ -338,10 +370,80 @@ impl World {
             if spell == Spell::Consume {
                 let ty = self.data.unit(self.units[t].type_id);
                 if self.units[t].owner != self.units[i].owner
+                    || !self.units[t].alive
+                    || self.units[t].invincible
                     || ty.is_building()
                     || self.unit_race_class(self.units[t].type_id) == 1
                     || self.units[t].type_id == uid::LARVA
                     || self.units[t].status.stasis_ticks > 0
+                {
+                    return Err(SimError::InvalidTarget);
+                }
+            }
+            if spell == Spell::Infestation {
+                let cc_max = self.data.unit(uid::COMMAND_CENTER).hit_points_raw as i32;
+                if !self.units[t].alive
+                    || self.units[t].invincible
+                    || !self.units[t].completed
+                    || self.units[t].lifted
+                    || self.units[t].type_id != uid::COMMAND_CENTER
+                    || self.units[t].hp * 2 >= cc_max
+                {
+                    return Err(SimError::InvalidTarget);
+                }
+            }
+            if spell == Spell::Feedback {
+                let u = &self.units[t];
+                let tty = self.data.unit(u.type_id);
+                let u_owner = u.owner as usize;
+                let max_e = self
+                    .players
+                    .get(u_owner)
+                    .map(|p| crate::sim::unit_max_energy_fixed(&self.data, &p.upgrades, u.type_id))
+                    .unwrap_or(0);
+                if !u.alive
+                    || u.invincible
+                    || u.status.stasis_ticks > 0
+                    || u.status.hallucination
+                    || tty.is_building()
+                    || max_e <= 0
+                    || u.energy_fixed() <= 0
+                {
+                    return Err(SimError::InvalidTarget);
+                }
+            }
+            if spell == Spell::MindControl {
+                let u = &self.units[t];
+                let tty = self.data.unit(u.type_id);
+                if !u.alive
+                    || u.owner == self.units[i].owner
+                    || u.invincible
+                    || u.status.stasis_ticks > 0
+                    || tty.is_building()
+                    || matches!(
+                        u.type_id,
+                        uid::SPIDER_MINE
+                            | uid::LARVA
+                            | uid::EGG
+                            | uid::LURKER_EGG
+                            | uid::COCOON
+                            | uid::INTERCEPTOR
+                            | uid::SCARAB
+                            | uid::NUCLEAR_MISSILE
+                    )
+                {
+                    return Err(SimError::InvalidTarget);
+                }
+            }
+            if spell == Spell::Hallucination {
+                let u = &self.units[t];
+                let tty = self.data.unit(u.type_id);
+                if !u.alive
+                    || u.invincible
+                    || u.status.stasis_ticks > 0
+                    || tty.is_building()
+                    || u.is_resource()
+                    || matches!(u.type_id, uid::INTERCEPTOR | uid::SCARAB)
                 {
                     return Err(SimError::InvalidTarget);
                 }
@@ -383,7 +485,11 @@ impl World {
         // Switching a cloak off is free; only cloaking costs energy.
         let decloak = matches!(spell, Spell::CloakingField | Spell::PersonnelCloaking)
             && self.units[i].status.cloaked;
-        let cost = if spell == Spell::LurkerAspect || decloak {
+        let cost = if matches!(
+            spell,
+            Spell::LurkerAspect | Spell::ArchonWarp | Spell::DarkArchonMeld
+        ) || decloak
+        {
             0
         } else {
             spell_energy_cost(&self.data, spell)
@@ -403,6 +509,9 @@ impl World {
     pub(super) fn spell_range_px(&self, spell: Spell) -> Option<i32> {
         // OpenBW `order_PlaceMine`: the Vulture lays the mine once it is
         // within 20 px of the point.
+        if spell == Spell::Recall {
+            return Some(i32::MAX / 2);
+        }
         if spell == Spell::SpiderMines {
             return Some(20 * fp(1));
         }
@@ -548,6 +657,7 @@ impl World {
                         Some(w) if w.explosion == hit::IRRADIATE => {
                             self.instant_hit(c_owner, Some(tid), caster, wid::IRRADIATE, &w, pos);
                         }
+                        _ if self.units[t].status.hallucination => self.kill_unit(t),
                         _ => self.units[t].status.apply_irradiate(IRRADIATE_UPDATES),
                     }
                 }
@@ -567,6 +677,8 @@ impl World {
                     let ty = self.units[t].type_id;
                     let owner = self.units[caster].owner;
                     let (x, y) = (self.units[t].x / fp(1), self.units[t].y / fp(1));
+                    let cid = self.units[caster].id;
+                    self.push_spell_cue(SpellCueKind::HallucinationCast, cid);
                     for _ in 0..2 {
                         let Ok(new) = self.spawn_px(owner as usize, ty, x, y) else {
                             break;
@@ -580,71 +692,89 @@ impl World {
             }
             Spell::StasisField => {
                 if let Some((tx, ty)) = point {
+                    let (ix, iy) = (tx / fp(1), ty / fp(1));
                     for j in 0..self.units.len() {
-                        if self.units[j].alive
-                            && !self.units[j].status.burrowed
-                            && !self.data.unit(self.units[j].type_id).is_building()
-                            && self.distance_to_point(j, (tx, ty)) <= fp(64)
+                        if !self.units[j].alive
+                            || self.units[j].invincible
+                            || self.units[j].in_transport.is_some()
+                            || self.units[j].status.burrowed
+                            || self.data.unit(self.units[j].type_id).is_building()
                         {
-                            self.units[j].status.apply_stasis(STASIS_UPDATES);
+                            continue;
                         }
+                        let rect = self
+                            .data
+                            .unit(self.units[j].type_id)
+                            .dimensions
+                            .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                        if rect.2 < ix - 48
+                            || rect.0 > ix + 48
+                            || rect.3 < iy - 48
+                            || rect.1 > iy + 48
+                        {
+                            continue;
+                        }
+                        if self.units[j].status.hallucination {
+                            self.kill_unit(j);
+                            continue;
+                        }
+                        self.units[j].status.apply_stasis(STASIS_UPDATES);
+                        let jid = self.units[j].id;
+                        self.cancel_nuke_for(jid);
+                        self.units[j].path.clear();
+                        self.units[j].target = None;
+                        self.push_spell_cue(SpellCueKind::StasisHit, jid);
                     }
                 }
             }
             Spell::ArchonWarp | Spell::DarkArchonMeld => {
-                let (a, b) = (uid::HIGH_TEMPLAR, uid::DARK_TEMPLAR);
                 let (wanted, result) = if spell == Spell::ArchonWarp {
-                    (a, uid::ARCHON)
+                    (uid::HIGH_TEMPLAR, uid::ARCHON)
                 } else {
-                    (b, uid::DARK_ARCHON)
+                    (uid::DARK_TEMPLAR, uid::DARK_ARCHON)
                 };
-                let count = self
-                    .units
-                    .iter()
-                    .filter(|u| u.alive && u.owner == c_owner && u.type_id == wanted)
-                    .count();
-                if count >= 2 {
-                    let mut removed = 0;
-                    let mut merged = Vec::new();
-                    for j in 0..self.units.len() {
-                        if removed == 2 {
-                            break;
-                        }
-                        if self.units[j].alive
-                            && self.units[j].owner == c_owner
-                            && self.units[j].type_id == wanted
-                        {
-                            merged.push(self.units[j].status.clone());
-                            self.units[j].alive = false;
-                            removed += 1;
-                        }
-                    }
-                    if let Ok(new) = self.spawn_px(c_owner as usize, result, cx / fp(1), cy / fp(1))
-                    {
-                        // `0x005c1fe0`/`0x005c206d`: the merged unit inherits
-                        // the longer timers from every consumed unit.
-                        for status in &merged {
-                            self.units[new].status.merge_from(status);
-                        }
-                    }
-                }
+                self.finish_templar_merge(caster, wanted, result);
             }
             Spell::Feedback => {
                 if let Some(t) = target_idx {
-                    self.feedback_damage(t, caster as u32);
+                    let cid = self.units[caster].id;
+                    let tid = self.units[t].id;
+                    self.feedback_damage(t, cid);
+                    self.push_spell_cue(SpellCueKind::FeedbackHit, tid);
                 }
             }
             Spell::Maelstrom => {
                 if let Some((tx, ty)) = point {
+                    let (ix, iy) = (tx / fp(1), ty / fp(1));
                     for j in 0..self.units.len() {
-                        if self.units[j].alive
-                            && !self.units[j].status.burrowed
-                            && self.distance_to_point(j, (tx, ty)) <= fp(64)
-                            && self.data.unit(self.units[j].type_id).is_organic()
-                            && !self.data.unit(self.units[j].type_id).is_building()
+                        if !self.units[j].alive
+                            || self.units[j].invincible
+                            || self.units[j].in_transport.is_some()
+                            || self.units[j].status.burrowed
+                            || !self.data.unit(self.units[j].type_id).is_organic()
+                            || self.data.unit(self.units[j].type_id).is_building()
                         {
-                            self.units[j].status.apply_maelstrom(MAELSTROM_UPDATES);
+                            continue;
                         }
+                        let rect = self
+                            .data
+                            .unit(self.units[j].type_id)
+                            .dimensions
+                            .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                        if rect.2 < ix - 48
+                            || rect.0 > ix + 48
+                            || rect.3 < iy - 48
+                            || rect.1 > iy + 48
+                        {
+                            continue;
+                        }
+                        if self.units[j].status.hallucination {
+                            self.kill_unit(j);
+                            continue;
+                        }
+                        self.units[j].status.apply_maelstrom(MAELSTROM_UPDATES);
+                        let jid = self.units[j].id;
+                        self.push_spell_cue(SpellCueKind::MaelstromHit, jid);
                     }
                 }
             }
@@ -653,10 +783,14 @@ impl World {
                 // Archon target loses its energy, and the caster's shields
                 // drop to 0.
                 if let Some(t) = target_idx {
+                    let tid = self.units[t].id;
+                    self.push_spell_cue(SpellCueKind::MindControlHit, tid);
                     if self.units[t].status.hallucination {
                         self.kill_unit(t);
                     } else {
                         self.units[t].owner = c_owner;
+                        self.units[t].order = Order::Idle;
+                        self.units[t].target = None;
                         if self.units[t].type_id == uid::DARK_ARCHON {
                             self.units[t].set_energy_fixed(0);
                         }
@@ -666,45 +800,94 @@ impl World {
             }
             Spell::SpawnBroodlings => {
                 if let Some(t) = target_idx {
-                    let tx = self.units[t].x / fp(1);
-                    let ty = self.units[t].y / fp(1);
-                    if self.data.unit(self.units[t].type_id).is_organic() {
-                        self.kill_unit(t);
-                        self.spawn_broodling(c_owner as usize, tx, ty);
-                        self.spawn_broodling(c_owner as usize, tx + 16, ty);
+                    let tty = self.data.unit(self.units[t].type_id);
+                    let valid = !self.units[t].invincible
+                        && !tty.is_building()
+                        && !tty.is_robotic()
+                        && (tty.is_organic() || tty.is_mechanical());
+                    if valid {
+                        match self.data.weapon(wid::SPAWN_BROODLINGS).cloned() {
+                            Some(w) if Projectile::weapon_is_travelling(&w) => {
+                                self.spawn_projectile(caster, t, wid::SPAWN_BROODLINGS, &w);
+                            }
+                            _ => {
+                                let hallu = self.units[t].status.hallucination;
+                                let tx = self.units[t].x / fp(1);
+                                let ty = self.units[t].y / fp(1);
+                                self.kill_unit(t);
+                                if !hallu {
+                                    self.spawn_broodling(c_owner as usize, tx, ty);
+                                    self.spawn_broodling(c_owner as usize, tx + 16, ty);
+                                }
+                            }
+                        }
                     }
                 }
             }
             Spell::Parasite => {
                 if let Some(t) = target_idx {
-                    self.units[t].status.parasite = true;
-                    self.units[t].status.revealed_ticks = 1200;
+                    match self.data.weapon(wid::PARASITE).cloned() {
+                        Some(w) if Projectile::weapon_is_travelling(&w) => {
+                            self.spawn_projectile(caster, t, wid::PARASITE, &w);
+                        }
+                        _ => {
+                            if self.units[t].status.hallucination {
+                                self.kill_unit(t);
+                            } else {
+                                self.units[t].status.parasite = true;
+                                self.units[t].status.parasite_mask |= 1u16 << c_owner.min(15);
+                            }
+                        }
+                    }
                 }
             }
             Spell::Infestation => {
                 if let Some(t) = target_idx {
                     let max = self.data.unit(uid::COMMAND_CENTER).hit_points_raw as i32;
-                    if self.units[t].type_id == uid::COMMAND_CENTER && self.units[t].hp * 2 < max {
-                        if let Some(addon) = self.units[t].addon.take()
-                            && let Some(a) = self.index_of(addon)
-                        {
-                            self.kill_unit(a);
-                        }
-                        self.units[t].type_id = uid::INFESTED_COMMAND_CENTER;
-                        self.units[t].owner = c_owner;
-                        self.units[t].shields = 0;
-                        self.units[t].status.parasite = false;
+                    if self.units[t].alive
+                        && self.units[t].completed
+                        && !self.units[t].lifted
+                        && !self.units[t].invincible
+                        && self.units[t].type_id == uid::COMMAND_CENTER
+                        && self.units[t].hp * 2 < max
+                    {
+                        let cc_id = self.units[t].id;
+                        let (cx, cy) = (self.units[t].x, self.units[t].y);
+                        self.units[caster].x = cx;
+                        self.units[caster].y = cy;
+                        self.units[caster].alive = false;
+                        self.units[caster].order = Order::Idle;
+                        self.units[caster].path.clear();
+                        self.units[caster].path_goal = None;
+                        self.units[caster].infesting = Some((cc_id, INFEST_TICKS));
                     }
                 }
             }
             Spell::Plague => {
                 if let Some((tx, ty)) = point {
+                    let (ix, iy) = (tx / fp(1), ty / fp(1));
                     for j in 0..self.units.len() {
-                        if self.units[j].alive
-                            && !self.units[j].status.burrowed
-                            && self.distance_to_point(j, (tx, ty)) <= fp(64)
+                        if j == caster || !self.units[j].alive || self.units[j].invincible {
+                            continue;
+                        }
+                        if self.units[j].status.burrowed {
+                            continue;
+                        }
+                        let rect = self
+                            .data
+                            .unit(self.units[j].type_id)
+                            .dimensions
+                            .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                        if rect.2 < ix - 64
+                            || rect.0 > ix + 64
+                            || rect.3 < iy - 64
+                            || rect.1 > iy + 64
                         {
-                            self.units[j].status.apply_plague();
+                            continue;
+                        }
+                        self.units[j].status.apply_plague();
+                        if self.units[j].status.hallucination {
+                            self.kill_unit(j);
                         }
                     }
                 }
@@ -712,6 +895,7 @@ impl World {
             Spell::Consume => {
                 if let Some(t) = target_idx
                     && t != caster
+                    && !self.units[t].invincible
                 {
                     // OpenBW `consume_unit`: a flat 50 energy (none from a
                     // hallucination), up to the caster's maximum.
@@ -723,17 +907,34 @@ impl World {
             }
             Spell::Ensnare => {
                 if let Some((tx, ty)) = point {
+                    let (ix, iy) = (tx / fp(1), ty / fp(1));
                     for j in 0..self.units.len() {
                         if j == caster
                             || !self.units[j].alive
+                            || self.units[j].invincible
                             || self.units[j].in_transport.is_some()
                             || self.units[j].status.burrowed
                             || self.data.unit(self.units[j].type_id).is_building()
-                            || self.distance_to_point(j, (tx, ty)) > fp(64)
                         {
                             continue;
                         }
-                        self.units[j].status.apply_ensnare();
+                        let rect = self
+                            .data
+                            .unit(self.units[j].type_id)
+                            .dimensions
+                            .rect_at((self.units[j].x / fp(1), self.units[j].y / fp(1)));
+                        if rect.2 < ix - 64
+                            || rect.0 > ix + 64
+                            || rect.3 < iy - 64
+                            || rect.1 > iy + 64
+                        {
+                            continue;
+                        }
+                        if self.units[j].status.hallucination {
+                            self.kill_unit(j);
+                        } else {
+                            self.units[j].status.apply_ensnare();
+                        }
                     }
                 }
             }
@@ -761,11 +962,6 @@ impl World {
             }
             Spell::DisruptionWeb => {
                 if let Some((tx, ty)) = point {
-                    for j in 0..self.units.len() {
-                        if self.units[j].alive && self.distance_to_point(j, (tx, ty)) <= fp(64) {
-                            self.units[j].status.disruption_ticks = 240;
-                        }
-                    }
                     self.spawn_temporary(c_owner, uid::DISRUPTION_WEB, (tx, ty), 360);
                 }
             }
@@ -943,6 +1139,7 @@ impl World {
         s.clear_ensnare();
         s.optical_flare_ticks = 0;
         s.parasite = false;
+        s.parasite_mask = 0;
         s.clear_acid_spores();
         let id = self.units[t].id;
         self.push_spell_cue(SpellCueKind::Restoration, id);
@@ -1111,42 +1308,105 @@ impl World {
                 continue;
             };
             let (owner, cx, cy) = (self.units[a].owner, self.units[a].x, self.units[a].y);
+            let mut moved_ids = Vec::new();
             for j in 0..self.units.len() {
                 let u = &self.units[j];
-                if u.alive
-                    && u.owner == owner
-                    && j != a
-                    && (u.x - tx).abs() <= fp(64)
-                    && (u.y - ty).abs() <= fp(64)
-                    && !self.data.unit(u.type_id).is_building()
-                    && !u.status.hallucination
-                    && !u.status.burrowed
-                    && !u.invincible
-                    && !matches!(u.type_id, uid::LARVA | uid::EGG | uid::LURKER_EGG)
-                    && u.in_transport.is_none()
+                if !u.alive
+                    || u.owner != owner
+                    || j == a
+                    || self.data.unit(u.type_id).is_building()
+                    || u.status.hallucination
+                    || u.status.burrowed
+                    || u.invincible
+                    || matches!(u.type_id, uid::LARVA | uid::EGG | uid::LURKER_EGG)
+                    || u.in_transport.is_some()
                 {
-                    // `set_unit_order(target, return_to_idle)` and
-                    // `remove_target_references`: it arrives idle and nobody
-                    // keeps it as a target.
-                    let id = self.units[j].id;
-                    let u = &mut self.units[j];
-                    u.x = cx;
-                    u.y = cy;
-                    u.order = Order::Idle;
-                    u.target = None;
-                    u.path.clear();
-                    u.path_goal = None;
-                    for k in 0..self.units.len() {
-                        if self.units[k].target == Some(id) {
-                            self.units[k].target = None;
-                            if matches!(self.units[k].order, Order::AttackUnit { target } if target == id)
-                            {
-                                self.units[k].order = Order::Idle;
-                            }
-                        }
-                    }
+                    continue;
                 }
+                let rect = self
+                    .data
+                    .unit(u.type_id)
+                    .dimensions
+                    .rect_at((u.x / fp(1), u.y / fp(1)));
+                let (ix, iy) = (tx / fp(1), ty / fp(1));
+                if rect.2 < ix - 64 || rect.0 > ix + 64 || rect.3 < iy - 64 || rect.1 > iy + 64 {
+                    continue;
+                }
+                let id = self.units[j].id;
+                let (nx, ny) = self.free_spot_near(j, (cx, cy)).unwrap_or((cx, cy));
+                self.cancel_nuke_for(id);
+                let u = &mut self.units[j];
+                u.x = nx;
+                u.y = ny;
+                u.order = Order::Idle;
+                u.target = None;
+                u.path.clear();
+                u.path_goal = None;
+                moved_ids.push(id);
+            }
+            for id in moved_ids {
+                self.remove_target_references(id);
+                self.push_spell_cue(SpellCueKind::RecallWarp, id);
             }
         }
+    }
+}
+
+/// Unit types that can Burrow (`OpenBW unit_can_use_tech` for Burrowing).
+pub fn can_burrow(type_id: u16) -> bool {
+    matches!(
+        type_id,
+        uid::DRONE
+            | uid::ZERGLING
+            | uid::HYDRALISK
+            | uid::LURKER
+            | uid::DEFILER
+            | uid::INFESTED_TERRAN
+            | 52 // Unclean One (Defiler hero)
+            | 53 // Hunter Killer (Hydralisk hero)
+            | 54 // Devouring One (Zergling hero)
+    )
+}
+
+pub(super) fn caster_can_cast(type_id: u16, spell: Spell) -> bool {
+    match spell {
+        Spell::StimPacks => is_marine_type(type_id) || is_firebat_type(type_id),
+        Spell::Lockdown => is_ghost_type(type_id) || type_id == 104,
+        Spell::EmpShockwave | Spell::DefensiveMatrix | Spell::Irradiate => {
+            type_id == uid::SCIENCE_VESSEL
+        }
+        // 19 = Jim Raynor's Vulture (Wasteland, Backwater Station).
+        Spell::SpiderMines => matches!(type_id, uid::VULTURE | 19),
+        Spell::ScannerSweep => type_id == uid::COMSAT_STATION,
+        Spell::TankSiegeMode => matches!(type_id, uid::SIEGE_TANK | uid::SIEGE_MODE),
+        Spell::YamatoGun => type_id == uid::BATTLECRUISER,
+        Spell::CloakingField => type_id == uid::WRAITH,
+        Spell::PersonnelCloaking => is_ghost_type(type_id) || matches!(type_id, 51 | 104),
+        Spell::Burrowing => can_burrow(type_id),
+        Spell::SpawnBroodlings | Spell::Parasite | Spell::Infestation => {
+            // 49 = Matriarch (Queen hero).
+            matches!(type_id, uid::QUEEN | 49)
+        }
+        Spell::Ensnare => {
+            // 49 = Matriarch (Queen hero), 51 = Infested Kerrigan.
+            matches!(type_id, uid::QUEEN | 49 | 51)
+        }
+        Spell::DarkSwarm | Spell::Plague => {
+            // 52 = Unclean One (Defiler hero).
+            matches!(type_id, uid::DEFILER | 52)
+        }
+        Spell::Consume => {
+            // 51 = Infested Kerrigan, 52 = Unclean One, 104 = Infested Duran.
+            matches!(type_id, uid::DEFILER | 51 | 52 | 104)
+        }
+        Spell::PsionicStorm => matches!(type_id, uid::HIGH_TEMPLAR | 51 | 79),
+        Spell::Hallucination => matches!(type_id, uid::HIGH_TEMPLAR | 79),
+        Spell::ArchonWarp => type_id == uid::HIGH_TEMPLAR,
+        Spell::Recall | Spell::StasisField => matches!(type_id, uid::ARBITER | 86),
+        Spell::Restoration | Spell::OpticalFlare | Spell::Healing => type_id == uid::MEDIC,
+        Spell::DisruptionWeb => matches!(type_id, uid::CORSAIR | 98),
+        Spell::MindControl | Spell::Feedback | Spell::Maelstrom => type_id == uid::DARK_ARCHON,
+        Spell::DarkArchonMeld => type_id == uid::DARK_TEMPLAR,
+        Spell::LurkerAspect => type_id == uid::HYDRALISK,
     }
 }

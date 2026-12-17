@@ -666,3 +666,99 @@ fn every_game_type_starts_a_playable_game() {
         }
     }
 }
+
+#[test]
+fn alliances_are_directed_and_non_transitive_across_world_triggers_and_ums() {
+    use galaxycraft::trigger::TriggerSystem;
+
+    // A. Non-transitive world matrix: 0<->1 and 1<->2 leave 0 and 2 enemies.
+    let mut w = World::new(data(), Terrain::open(64, 64), 3);
+    w.set_alliance(0, 1, 1);
+    w.set_alliance(1, 0, 1);
+    w.set_alliance(1, 2, 1);
+    w.set_alliance(2, 1, 1);
+    assert!(w.same_side(0, 1) && w.same_side(1, 2));
+    assert!(w.is_enemy(0, 2) && w.is_enemy(2, 0));
+    w.set_alliance(0, 1, 0);
+    w.set_alliance(1, 0, 0);
+    assert!(w.is_enemy(0, 1) && w.same_side(1, 2));
+
+    // B. Directed one-way alliance from Set Alliance Status trigger (action 57):
+    // Player 0 allies player 1, while player 1 still treats 0 as hostile.
+    let mut r = vec![0u8; 2400];
+    r[0] = 1; // Always condition (22)
+    r[15] = 22;
+    r[320 + 16..320 + 20].copy_from_slice(&1u32.to_le_bytes()); // Player 1 target
+    r[320 + 24..320 + 26].copy_from_slice(&1u16.to_le_bytes()); // Ally (1)
+    r[320 + 26] = 57; // Set Alliance Status
+    r[2372] = 1; // Player 1 (index 0)
+    let mut trig = TriggerSystem::parse(&r, &[]);
+    let mut w2 = World::new(data(), Terrain::open(64, 64), 2);
+    let m0 = w2.spawn(0, uid::MARINE, 320, 320).unwrap();
+    let m1 = w2.spawn(1, uid::MARINE, 360, 320).unwrap();
+    let m0_hp = w2.units[m0].hp;
+    let m1_hp = w2.units[m1].hp;
+    w2.tick = 1;
+    trig.process(&mut w2);
+    assert!(!w2.hostile(0, 1) && w2.hostile(1, 0));
+    for _ in 0..45 {
+        w2.step();
+    }
+    assert!(w2.units[m0].hp < m0_hp, "player 1 fires at enemy 0");
+    assert_eq!(w2.units[m1].hp, m1_hp, "player 0 does not fire at ally 1");
+
+    // C. UMS alliances: Human 0 + Comp 1 share Allied Force 0, Comp 1 + Comp 2
+    // share computer alliance across forces, yet Human 0 remains enemy to Comp 2.
+    let mut chk = Vec::new();
+    let mut push = |name: &[u8; 4], bytes: &[u8]| {
+        chk.extend_from_slice(name);
+        chk.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        chk.extend_from_slice(bytes);
+    };
+    let mut dim = Vec::new();
+    dim.extend_from_slice(&8u16.to_le_bytes());
+    dim.extend_from_slice(&8u16.to_le_bytes());
+    push(b"DIM ", &dim);
+    push(b"ERA ", &1u16.to_le_bytes());
+    push(b"MTXM", &[0u8; 64 * 2]);
+    let mut ownr = [0u8; 12];
+    ownr[0] = 6; // Human
+    ownr[1] = 5; // Computer
+    ownr[2] = 5; // Computer
+    push(b"OWNR", &ownr);
+    let mut forc = [0u8; 20];
+    forc[0] = 0; // P0 Force 0
+    forc[1] = 0; // P1 Force 0
+    forc[2] = 1; // P2 Force 1
+    forc[16] = 2; // Force 0 Allies flag
+    push(b"FORC", &forc);
+    let mut units = Vec::new();
+    for p in 0..3u8 {
+        let mut u = [0u8; 36];
+        u[4..6].copy_from_slice(&(64u16 + p as u16 * 32).to_le_bytes());
+        u[6..8].copy_from_slice(&64u16.to_le_bytes());
+        u[8..10].copy_from_slice(&uid::START_LOCATION.to_le_bytes());
+        u[16] = p;
+        units.extend_from_slice(&u);
+    }
+    let mut marine = [0u8; 36];
+    marine[4..6].copy_from_slice(&160u16.to_le_bytes());
+    marine[6..8].copy_from_slice(&160u16.to_le_bytes());
+    marine[8..10].copy_from_slice(&uid::MARINE.to_le_bytes());
+    units.extend_from_slice(&marine);
+    push(b"UNIT", &units);
+    push(b"TRIG", &r);
+    let sc = Scenario::parse(&chk).expect("parse ums scenario");
+    let cv5 = vec![0u8; 64 * 52];
+    let vf4 = vec![0u8; 64 * 32];
+    let tiles = TileData::new(&cv5, &vf4);
+    let ums = World::from_scenario(
+        data(),
+        &sc,
+        &tiles,
+        &[Race::Terran, Race::Terran, Race::Terran],
+    );
+    assert!(ums.same_side(0, 1) && ums.same_side(1, 0));
+    assert!(ums.same_side(1, 2) && ums.same_side(2, 1));
+    assert!(ums.is_enemy(0, 2) && ums.is_enemy(2, 0));
+}

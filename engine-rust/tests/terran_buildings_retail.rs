@@ -356,3 +356,194 @@ fn nobody_auto_attacks_an_abandoned_addon() {
     }
     assert_eq!(unit(&w, shop).hp, hp);
 }
+
+#[test]
+fn spider_mine_does_not_collide_while_waiting_to_burrow() {
+    let mut w = world();
+    let mine_idx = w.spawn_px(0, uid::SPIDER_MINE, 640, 640).unwrap();
+    let mine_id = w.units[mine_idx].id;
+    let marine_idx = w.spawn_px(0, uid::MARINE, 620, 640).unwrap();
+    let marine_id = w.units[marine_idx].id;
+    w.issue(marine_id, Order::Move { pos: (680, 640) }).unwrap();
+    for _ in 0..70 {
+        w.step();
+        let m = unit(&w, mine_id);
+        assert_eq!((m.x, m.y), (fp(640), fp(640)), "mine stayed at placed spot");
+    }
+    assert!(unit(&w, mine_id).status.burrowed);
+}
+
+#[test]
+fn air_repulse_steers_inward_at_edges_and_respects_uninterruptible_states() {
+    use galaxycraft::iscript::AnimState;
+    use galaxycraft::sim::{Spell, SpellTarget};
+
+    let mut w = world();
+    // 1. Corner stacking (x < 48, y < 48) steers strictly SE (96).
+    let w1 = w.spawn_px(0, uid::WRAITH, 20, 20).unwrap();
+    let w2 = w.spawn_px(0, uid::WRAITH, 20, 20).unwrap();
+    w.units[w1].repulse_dir = 0;
+    w.units[w1].repulse_flags = 0x10;
+    w.units[w2].repulse_dir = 192;
+    w.units[w2].repulse_flags = 0x20;
+    w.step();
+    assert_eq!(w.units[w1].repulse_dir, 96);
+    assert_eq!(w.units[w2].repulse_dir, 96);
+
+    // 2. Single west edge with north heading turns inward NE (32).
+    let w3 = w.spawn_px(0, uid::WRAITH, 20, 500).unwrap();
+    let w4 = w.spawn_px(0, uid::WRAITH, 20, 500).unwrap();
+    w.units[w3].repulse_dir = 0;
+    w.units[w3].repulse_flags = 0x10;
+    w.units[w4].repulse_dir = 128;
+    w.units[w4].repulse_flags = 0x20;
+    w.step();
+    assert_eq!(w.units[w3].repulse_dir, 32);
+    assert_eq!(w.units[w4].repulse_dir, 96);
+
+    // 3. `nobrkcodestart` (`orders_blocked`) and `YamatoGun` cast do not drift.
+    let a = w.spawn_px(0, uid::WRAITH, 900, 900).unwrap();
+    let b = w.spawn_px(0, uid::BATTLECRUISER, 900, 900).unwrap();
+    let b_id = w.units[b].id;
+    let target = w.spawn_px(1, uid::COMMAND_CENTER, 1180, 900).unwrap();
+    let target_id = w.units[target].id;
+    w.players[0].techs[galaxycraft::ids::tech::YAMATO_GUN as usize] = true;
+    w.units[b].set_energy_fixed(200 * 256);
+    w.issue(
+        b_id,
+        Order::Cast {
+            spell: Spell::YamatoGun,
+            target: SpellTarget::Unit(target_id),
+        },
+    )
+    .unwrap();
+    w.units[a].anim = Some(AnimState {
+        wait: 10,
+        orders_blocked: true,
+        ..Default::default()
+    });
+    w.units[a].repulse_dir = 64;
+    w.units[a].repulse_flags = 0x10;
+    w.units[b].repulse_dir = 64;
+    w.units[b].repulse_flags = 0x20;
+    let b_start = (w.units[b].x, w.units[b].y);
+    w.step();
+    assert_eq!((w.units[a].x, w.units[a].y), (fp(900), fp(900)));
+    assert_eq!((w.units[b].x, w.units[b].y), b_start);
+
+    // 4. Scanner Sweep does not participate in air repulse.
+    let solo = w.spawn_px(0, uid::WRAITH, 1400, 1400).unwrap();
+    w.spawn_px(0, uid::SCANNER_SWEEP, 1400, 1400).unwrap();
+    w.step();
+    assert_eq!((w.units[solo].x, w.units[solo].y), (fp(1400), fp(1400)));
+}
+
+#[test]
+fn abandoned_addon_is_neutral_gives_no_credit_and_survives_parent_death() {
+    let mut w = world();
+    let factory = building(&mut w, uid::FACTORY, (576, 560));
+    let shop = finish_addon(&mut w, factory, uid::MACHINE_SHOP);
+    w.lift_building(factory).unwrap();
+    assert_eq!(unit(&w, shop).owner, galaxycraft::sim::NEUTRAL_PLAYER);
+
+    // Player 1 manually destroys the abandoned neutral add-on -> no losses or scores.
+    for dx in [-40, -20, 0, 20, 40] {
+        let m = w.spawn_px(1, uid::MARINE, 704 + dx, 620).unwrap();
+        let m_id = w.units[m].id;
+        w.issue(m_id, Order::AttackUnit { target: shop }).unwrap();
+    }
+    for _ in 0..700 {
+        w.step();
+    }
+    assert!(
+        !unit(&w, shop).alive,
+        "manual attack destroyed neutral add-on"
+    );
+    assert_eq!(w.players[0].deaths, 0);
+    assert_eq!(w.players[0].buildings_lost, 0);
+    assert_eq!(w.players[1].kills, 0);
+    assert_eq!(w.players[1].razings, 0);
+    assert_eq!(w.players[1].scores[5], 0);
+
+    // Parent destruction leaves a completed add-on neutral, kills an incomplete one.
+    let f2 = building(&mut w, uid::FACTORY, (960, 560));
+    let shop2 = finish_addon(&mut w, f2, uid::MACHINE_SHOP);
+    let hp2 = unit(&w, f2).hp;
+    w.damage_unit(f2, hp2).unwrap();
+    assert!(unit(&w, shop2).alive);
+    assert_eq!(unit(&w, shop2).owner, galaxycraft::sim::NEUTRAL_PLAYER);
+    assert!(!unit(&w, shop2).addon_attached);
+
+    let f3 = building(&mut w, uid::FACTORY, (960, 960));
+    w.build_addon(f3, uid::MACHINE_SHOP).unwrap();
+    let inc_shop = unit(&w, f3).addon.unwrap();
+    let hp3 = unit(&w, f3).hp;
+    w.damage_unit(f3, hp3).unwrap();
+    assert!(!unit(&w, inc_shop).alive);
+}
+
+#[test]
+fn landing_crushes_burrowed_larva_and_mine_and_smoothly_relifts_when_blocked() {
+    let mut w = world();
+    let rax = building(&mut w, uid::BARRACKS, (576, 560));
+    w.lift_building(rax).unwrap();
+
+    // Burrowed Zergling, Spider Mine, and Larva under (576, 560) are crushed.
+    let zergling = w.spawn_px(1, uid::ZERGLING, 560, 560).unwrap();
+    w.units[zergling].status.burrowed = true;
+    let z_id = w.units[zergling].id;
+    let mine = w.spawn_px(1, uid::SPIDER_MINE, 592, 560).unwrap();
+    let mine_id = w.units[mine].id;
+    let larva = w.spawn_px(1, uid::LARVA, 576, 576).unwrap();
+    let larva_id = w.units[larva].id;
+
+    w.land_building(rax, (576, 560)).unwrap();
+    assert!(!unit(&w, z_id).alive);
+    assert!(!unit(&w, mine_id).alive);
+    assert!(!unit(&w, larva_id).alive);
+
+    // Standing Marine or invincible burrowed Zergling blocks landing.
+    w.lift_building(rax).unwrap();
+    let blocker = w.spawn_px(1, uid::MARINE, 576, 560).unwrap();
+    assert!(w.land_building(rax, (576, 560)).is_err());
+    let blocker_id = w.units[blocker].id;
+    w.damage_unit(blocker_id, unit(&w, blocker_id).hp).unwrap();
+
+    let inv_burrowed = w.spawn_px(1, uid::ZERGLING, 576, 560).unwrap();
+    w.units[inv_burrowed].status.burrowed = true;
+    w.units[inv_burrowed].invincible = true;
+    assert!(w.land_building(rax, (576, 560)).is_err());
+    assert!(w.units[inv_burrowed].alive);
+
+    // Smooth re-lift when blocked during descent.
+    let rax2 = building(&mut w, uid::BARRACKS, (1152, 560));
+    w.issue(rax2, Order::Lift).unwrap();
+    for _ in 0..60 {
+        w.step();
+    }
+    w.issue(rax2, Order::Land { pos: (1152, 560) }).unwrap();
+    // Step until descending nearly touches down (y at ~558, lift_phase = Some((true, _))).
+    for _ in 0..40 {
+        w.step();
+    }
+    assert!(matches!(unit(&w, rax2).lift_phase, Some((true, _))));
+    // Walk/place a Marine underneath before touchdown completes at tick 48.
+    w.spawn_px(1, uid::MARINE, 1152, 560).unwrap();
+    for _ in 0..10 {
+        w.step();
+    }
+    assert!(unit(&w, rax2).lifted);
+    assert_eq!(unit(&w, rax2).order, Order::Lift);
+    assert!(matches!(unit(&w, rax2).lift_phase, Some((false, _))));
+    let mid_y = unit(&w, rax2).y;
+    assert!(
+        mid_y > fp(560 - LIFT_HEIGHT),
+        "rising gradually, not snapped ({mid_y})"
+    );
+    for _ in 0..50 {
+        w.step();
+    }
+    assert!(unit(&w, rax2).lifted);
+    assert_eq!(unit(&w, rax2).y, fp(560 - LIFT_HEIGHT));
+    assert_eq!(unit(&w, rax2).order, Order::Idle);
+}

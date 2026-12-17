@@ -432,9 +432,10 @@ impl TriggerSystem {
             if world.tick < self.state.wait_until[player] {
                 continue;
             }
-            // A previous Wait action resumes the rest of that trigger first,
-            // then the pass goes on after it (a preserved trigger with a Wait
-            // must not starve the later ones: Brood War Zerg 1's ending).
+            // Verified against retail `FUN_007ab1e0`: a Wait action keeps
+            // the trigger flagged (`+0x940` bit 0) at `+0x95f` so later
+            // passes resume the remaining actions first and then continue at
+            // `ti + 1` rather than restarting from trigger 0 (Brood War Zerg 1).
             let mut first = 0;
             if let Some((ti, start)) = self.state.resume[player] {
                 if self.paused && self.state.pause_source != Some((player, ti)) {
@@ -1488,18 +1489,17 @@ impl TriggerSystem {
                 // `group2` is unused (zero in every shipped use).  `extra`
                 // is 0 enemy / 1 ally / 2 allied victory; any other value
                 // is an enemy.
-                let old_team = world.players[player].team;
-                let ally = action.extra == 1 || action.extra == 2;
+                let status = match action.extra {
+                    1 => 1,
+                    2 => 2,
+                    _ => 0,
+                };
                 let mut matched = false;
                 for target in self.select_owners(action.group, player) {
                     if target >= world.players.len() || target == player {
                         continue;
                     }
-                    if ally {
-                        world.players[target].team = old_team;
-                    } else if world.players[target].team == old_team {
-                        world.players[target].team = old_team.wrapping_add(1);
-                    }
+                    world.set_alliance(player as u8, target as u8, status);
                     matched = true;
                 }
                 if matched {
@@ -2088,7 +2088,10 @@ mod tests {
         assert!(w.hostile(0, 1), "enemies before the trigger");
         w.tick = 1;
         t.process(&mut w);
-        assert!(!w.hostile(0, 1) && !w.hostile(1, 0), "allied after it");
+        assert!(
+            !w.hostile(0, 1) && w.hostile(1, 0),
+            "directed one-way alliance after trigger"
+        );
     }
 
     #[test]

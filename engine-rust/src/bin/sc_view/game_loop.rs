@@ -157,10 +157,29 @@ impl App {
         self.content_box.1 + (self.view.1 as f32 * self.ui_scale.max(0.5)).round() as i32
     }
 
-    /// Show a retail `stat_txt.tbl` error line (1-based id) in the game.
+    /// Show a retail `stat_txt.tbl` error line (1-based id) in the game and
+    /// play its retail advisor WAV (`sfxdata.tbl` 137..=148) when enabled.
     pub(super) fn show_game_error(&mut self, id: u16) {
         if let Some(text) = self.data.strings.get(id - 1) {
             self.game_error = Some((text.to_string(), Instant::now()));
+        }
+        let race_off = match self.local_race() {
+            Race::Zerg => 0,
+            Race::Terran | Race::Neutral => 1,
+            Race::Protoss => 2,
+        };
+        let sfx = match id {
+            850 => Some(137 + race_off),
+            851 => Some(140 + race_off),
+            844..=846 => Some(143 + race_off),
+            864 => Some(146 + race_off),
+            _ => None,
+        };
+        if let Some(sfx) = sfx
+            && self.game_options.unit_speech
+            && let Some(samples) = self.voices.clip(sfx)
+        {
+            self.audio.play(Some(&samples));
         }
     }
 
@@ -465,4 +484,22 @@ impl App {
             self.world.tick
         }
     }
+}
+
+/// `stat_txt.tbl` id (1-based) of the error a refused order shows:
+/// minerals 850, gas 851, supply 844/845/846 by race, energy 864, creep 860.
+pub(super) fn stat_error_id(e: galaxycraft::sim::SimError, race: Race) -> Option<u16> {
+    use galaxycraft::sim::SimError;
+    Some(match e {
+        SimError::NotEnoughMinerals => 850,
+        SimError::NotEnoughGas => 851,
+        SimError::NotEnoughSupply => match race {
+            Race::Zerg => 844,
+            Race::Protoss => 846,
+            _ => 845,
+        },
+        SimError::NotEnoughEnergy => 864,
+        SimError::RequiresCreep => 860,
+        _ => return None,
+    })
 }

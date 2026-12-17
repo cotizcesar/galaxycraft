@@ -145,8 +145,12 @@ tiles.  `enter_bunker` used the first Bunker on the map and an 8-pixel
 search square; it now fills the Bunker nearest its location with the
 infantry within 8 tiles.  `player_enemy` / `player_ally` pushed unit
 indices as player numbers.  Ours now hits first at 15 s (Bunkers filled
-when the 22-second trigger runs `EnBk`).  What hits the retail Control
-Tower at 11 s is not identified; ours is not hit in the first 50 s.
+when the 22-second trigger runs `EnBk`).  Update: P4's Siege Tank at
+`(1640, 1209)` acquires the Control Tower `(1376, 1056)` on tick 1 and
+had previously stalled on the cliff detour (`(1660, 1189)`) past its
+256 px acquisition range; `order_idle` target persistence
+(`can_pursue_idle_target`) lets it complete the detour and hit at 5.0 s
+(tick 120, vs ~11 s in retail).
 
 ## Episode I compared with retail (player idle)
 
@@ -161,7 +165,7 @@ Fastest; the retail hit is the first combat seen or heard at the player.
 | 5 Revolution | none in 590 s | none |
 | 6 Norad II | none in 290 s | none |
 | 3 Desperate Alliance | ~54 s (frame ~1280) | 56 s (frame 1344) |
-| 7 The Trump Card | ~11 s (Control Tower) | 15 s |
+| 7 The Trump Card | ~11 s (Control Tower) | 5.0 s (Control Tower) |
 | 8 The Big Push | ~155 s | 146 s |
 | 9 New Gettysburg | ~271 s | 285 s |
 | 10 The Hammer Falls | ~400 s | 372 s |
@@ -215,9 +219,9 @@ Three engine bugs made missions unwinnable, for a player too:
 
 | problem | missions | fix |
 |---|---|---|
-| Rescue measured centre to centre (64 px): units a mission expects to change hands at once stayed rescuable, and a defeat trigger fired | Brood War Zerg 8 (defeat on tick 1), Protoss 5 (Artanis, tick 49) | gap between the `units.dat` boxes, per axis, ≤ 36 px (`sim/alliances.rs`; INFERENCE, see `pending.md`) |
+| Rescue measured centre to centre (64 px): units a mission expects to change hands at once stayed rescuable, and a defeat trigger fired | Brood War Zerg 8 (defeat on tick 1), Protoss 5 (Artanis, tick 49) | retail `0x0063bef0` / `0x005a57f0`: rescuer `units.dat` box overlaps `[ux - 64, uy - 64, ux + 64, uy + 64)` every 8 ticks; grounded Resource Depot (`0x005b6170`) transfers the whole force (`sim/alliances.rs`, `sim/step.rs`) |
 | Map resources are kept under player 1, so "Player 1 commands at most 0 buildings" never held while a Vespene Geyser stood; Set Resources (action 52) on player 12 found nothing | Protoss tutorial, Protoss 1, Protoss 3 | triggers see resources as player 12's (`sim::trigger_owner`) |
-| After a Wait the trigger pass started over at trigger 0, so a preserved trigger with a Wait ran again before any later trigger, forever | Brood War Zerg 1 | the pass goes on after the trigger that waited, also when the Wait ends between trigger cycles (`trigger.rs`; INFERENCE) |
+| After a Wait the trigger pass started over at trigger 0, so a preserved trigger with a Wait ran again before any later trigger, forever | Brood War Zerg 1 | the pass goes on after the trigger that waited, also when the Wait ends between trigger cycles (`trigger.rs`; verified against `FUN_007ab1e0`) |
 
 The rest were solver gaps (goals it did not yet read): "at most / exactly
 N in a location", enemy units to clear from a location, unit classes in

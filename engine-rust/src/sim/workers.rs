@@ -139,12 +139,14 @@ impl World {
             return;
         }
         // Raw geysers require a completed Refinery/Assimilator/Extractor.
-        // The worker then gathers from that building, exactly as in the
-        // retail game.
+        // The worker then gathers from that building, or waits if our own
+        // extractor is still under construction on top of it.
         if self.units[ridx].type_id == uid::VESPENE_GEYSER {
             let (gx, gy) = (self.units[ridx].x, self.units[ridx].y);
+            let worker_owner = self.units[i].owner;
             let refinery = self.units.iter().position(|u| {
                 u.alive
+                    && u.owner == worker_owner
                     && u.completed
                     && is_gas_building(u.type_id)
                     && (u.x - gx).abs() < fp(64)
@@ -161,6 +163,12 @@ impl World {
             } else {
                 self.order_done(i);
             }
+            return;
+        }
+        if is_gas_building(self.units[ridx].type_id)
+            && (!self.units[ridx].completed || self.units[ridx].owner != self.units[i].owner)
+        {
+            self.order_done(i);
             return;
         }
         // Mining starts on contact: the units.dat boxes within
@@ -394,17 +402,20 @@ impl World {
             self.order_done(i);
             return;
         }
-        // Zerg structures (except the Hatchery, which creates creep) must be
-        // placed on creep; Protoss structures must be inside a Pylon field.
-        if is_zerg_building(unit_type)
-            && !matches!(unit_type, uid::HATCHERY | uid::EXTRACTOR)
-            && !self.has_creep_px(pos.0, pos.1)
-        {
+        // Zerg structures (except Hatchery, Extractor, Infested CC) must be
+        // placed entirely on creep; Terran and Protoss structures cannot
+        // touch creep; Protoss structures must be inside a Pylon field.
+        if !self.placement_creep_ok(unit_type, pos) {
+            let err = if self.data.unit(unit_type).requires_creep() {
+                SimError::RequiresCreep
+            } else {
+                SimError::InvalidTarget
+            };
+            self.push_order_error(self.units[i].owner, err);
             self.order_done(i);
             return;
         }
-        if is_protoss_building(unit_type)
-            && !matches!(unit_type, uid::NEXUS | uid::PYLON | uid::ASSIMILATOR)
+        if self.data.unit(unit_type).requires_psi()
             && !self.has_power_px(self.units[i].owner, pos.0, pos.1)
         {
             self.push_order_error(self.units[i].owner, SimError::Unpowered);
@@ -413,7 +424,12 @@ impl World {
         }
         let ty = self.data.unit(unit_type).clone();
         let pos_fp = (pos.0 * fp(1), pos.1 * fp(1));
-        if self.distance_to_point(i, pos_fp) > fp(64) {
+        let reach_px = if self.units[i].type_id == uid::PROBE {
+            if is_gas_building(unit_type) { 88 } else { 70 }
+        } else {
+            64
+        };
+        if self.distance_to_point(i, pos_fp) > fp(reach_px) {
             self.move_towards(i, pos, fp(32));
             return;
         }
@@ -439,6 +455,7 @@ impl World {
             p.pay_gas(ty.gas_cost as i32);
         }
         let worker_is_drone = self.units[i].type_id == uid::DRONE;
+        let drone_hp = self.units[i].hp;
         let Ok(bidx) = self.spawn_px(owner, unit_type, pos.0, pos.1) else {
             self.order_done(i);
             return;
@@ -448,9 +465,28 @@ impl World {
         self.units[bidx].build_total = build_ticks(ty.build_time);
         self.units[bidx].build_remaining = self.units[bidx].build_total;
         self.units[bidx].hp = (ty.hit_points_raw as i32 / 10).max(1);
+        if ty.has_shields {
+            self.units[bidx].shields = (fp(ty.shield_points as i32) / 10).max(1);
+        }
+        self.units[bidx].set_energy_fixed(0);
+        if is_gas_building(unit_type) {
+            self.claim_geyser_for(bidx);
+        }
         if worker_is_drone && is_zerg_building(unit_type) {
-            // The Drone is consumed by the structure it starts.
-            self.kill_unit(i);
+            // The Drone morphs into the structure without dying (`OpenBW
+            // order_DroneBuild`: morph_unit / hide, not kill_unit, so deaths
+            // and units_lost stay unchanged).
+            self.units[bidx].morph_prev_hp = drone_hp;
+            let drone_id = self.units[i].id;
+            self.remove_target_references(drone_id);
+            self.units[i].alive = false;
+            self.units[i].hp = 0;
+            self.units[i].order = Order::Die;
+            self.units[i].clear_mask_121();
+            self.units[i].clear_mask_123();
+            self.units[i].path.clear();
+            self.units[i].path_goal = None;
+            self.units[i].target = None;
         } else if self.units[i].type_id == uid::SCV && !is_protoss_building(unit_type) {
             // Retail Terran construction: the SCV stays on the building
             // (`Order::Construct`) until it completes.
@@ -458,6 +494,12 @@ impl World {
             self.units[bidx].builder = self.units[i].id;
             self.units[i].order = Order::Construct { building: bid };
             self.units[i].order_row = 33;
+        } else if self.units[i].type_id == uid::PROBE
+            && is_gas_building(unit_type)
+            && self.units[i].queue.is_empty()
+        {
+            let bid = self.units[bidx].id;
+            self.units[i].order = Order::Gather { resource: bid };
         } else {
             self.order_done(i);
         }

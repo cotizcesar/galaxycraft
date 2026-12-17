@@ -270,7 +270,7 @@ working animations, cursors, cloak, fog memory.
 | cursor | SD | the classic GRP cursors, 128 px canvas centred on the pointer | **fixed** (HD art in SD) |
 | camera | edge scroll | the pointer on a screen edge scrolls | **fixed** (missing) |
 | SD | selection | ovals 561+ in the relation colour, blinking target, ground marker | **fixed** (a green circle; no marker) |
-| status | wireframe | sections turn yellow and red as hit points fall | **fixed** (always green); which section turns first is an INFERENCE |
+| status | wireframe | sections turn yellow and red as hit points fall (`SimUnit::wireframe_randomizer`) | **fixed** (always green); section damage thresholds are an INFERENCE |
 | selection | other players | a click on an enemy or neutral unit shows its stats | **fixed** |
 | fog | memory | scouted enemy buildings stay drawn, darkened, and on the minimap | **fixed** (they vanished) |
 | cloak | look | the background shows through, displaced | **changed** from a fade; the shift and tint are tuned by eye |
@@ -498,4 +498,193 @@ Follow-up (0.1.71):
   commanded a building.  8-player AI games still reach 150 000 ticks without
   a winner on Homeworld, The Hunters and Killing Fields; a 300 000-tick run on
   Homeworld also had none.
+
+## Unit by unit: Zerg (units and buildings)
+
+Measured against retail StarCraft 1.23.10 data (`units.dat`, `weapons.dat`,
+`images.dat`, `sfxdata.tbl`), button sets, and OpenBW rules
+(`tests/zerg_units_retail.rs`, `tests/zerg_buildings_retail.rs`):
+
+- **Larva & Eggs.**  Larvae spawn on the retail 342-tick timer
+  (`LARVA_SPAWN_TICKS`), retry after 36 ticks (`LARVA_RETRY_TICKS`) when all
+  candidate creep edges are blocked, rotate spawn sides via
+  `larva_spawn_side_values`, continue spawning while a Hatchery or Lair
+  morphs, and skip unit-unit ground collision.  `units.dat`
+  `two_units_in_one_egg` drives double supply checks, egg supply counting,
+  and twin spawning for Zergling and Scourge.  Hatched units inherit the
+  parent Hatchery's rally point; hatched casters (`Queen`, `Defiler`) start
+  at 25% of max energy.  Cancelling an `Egg` refunds 100% and kills the egg;
+  cancelling a `Cocoon` or `Lurker Egg` reverts to the source unit with
+  proportional HP and a 75% refund.
+- **Zerg units & weapons.**  `Overlord` transport requires `Ventral Sacs`
+  (hero `Yggdrasill` exempt).  `Hydralisk` `Grooved Spines` extends both
+  weapon max range and acquisition range by +32 px; morphing into `Lurker`
+  unburrows first and checks the +1 supply delta.  Burrow uses the exact
+  retail allowlist (`can_burrow`), blocks casting while burrowed, keeps
+  attacking `Lurker` buried when struck while auto-unburrowing other units on
+  hit, and starts pre-burrowed units in their buried pose with bullet
+  trail overlays.  `Infested Terran` detonates at its own position and dies
+  immediately.  `Devourer` `Acid Spores` applies air-only splash in the
+  128x128 impact box; `Mutalisk` `Glave Wurm` bounce searches a 192x192 box
+  and skips invincible targets.  `Dark Swarm` spells (`uid::DARK_SWARM` et
+  al.) skip ground collision so units stay covered, blocking single-target
+  `NORMAL`/`CORROSIVE_ACID` hits while letting splash through.
+- **Zerg spells & heroes.**  `Parasite`, `Infestation`, and `Dark Swarm` need
+  no tech research; Zerg hero casters (`Matriarch`, `Infested Kerrigan`,
+  `Unclean One`, `Infested Duran`) match retail spell lists.
+  `Spawn Broodlings` targets non-robotic mechanical or organic ground
+  units and spawns zero Broodlings on hallucinations.  `Parasite` stores
+  per-player `parasite_mask` for permanent vision and detection.
+  `Ensnare` and `Plague` check the 128x128 box and skip invincible units;
+  `Consume` restores a flat 50 energy.  `Infestation` hides the Queen for
+  60 ticks (`INFEST_TICKS`), converts the Command Center at full 1500 HP,
+  detaches addons intact, clears queues/parasite state, and respawns the
+  Queen.
+- **Creep, Drone morphs, building morphs, Nydus, & Gas.**  `requires_creep` is
+  checked across every footprint tile (`SimError::RequiresCreep` ->
+  `stat_txt.tbl` 860); Terran buildings cannot land on creep while
+  `Infested Command Center` can.  Morphing a Drone starts construction at
+  10% HP without incrementing unit deaths, preserves `morph_prev_hp` for
+  cancel restoration, and gates Zerg passive HP regeneration on completed
+  structures (while hidden Overlord cargo continues regenerating).  Morphing
+  `Hatchery -> Lair -> Hive`, `Spire -> Greater Spire`, and
+  `Creep Colony -> Sunken/Spore` retains source `type_id`, supply cap, creep,
+  and larva spawning until completion (`new_max - old_max` HP delta; 75%
+  refund and preserved HP on cancel), uses retail cards `236`/`233`, and
+  animates `zbuild` (`Init -> SpecialState1 -> SpecialState2 -> AlmostBuilt`)
+  in both HD and SD.  Completed gas extractors restore a `Vespene Geyser`
+  with remaining gas on death.  `Nydus Canal` places free creep-checked
+  exits (`build_nydus_exit`, `RecAct::BuildNydusExit`), links bidirectionally,
+  only transports own Zerg ground units, and kills its partner on death.
+- **Overlays, cards, & voices.**  `Animator::step_spells` renders `Ensnare`
+  (`384..=386`), `Plague` (`388..=390`), and `Acid Spores` (`986..=997`).
+  `buttons.rs` enforces `NotBurrowed*`, `MorphLurker`, `BuildNydusExit`
+  (`Act::of_button`), and `Ventral Sacs` load/unload gates; Hatchery
+  button 111 selects owned attached Larvae (`Select Larva`).  Missing
+  resource/supply/energy errors play retail advisor WAVs (`sfxdata.tbl`
+  137..=148), and `voice::folder_for` maps `Infested Terran` (`zerg/avenger`)
+  and Zerg heroes (`48, 49, 51..=57, 104`).
+
+## Unit by unit: Protoss (units and buildings)
+
+Measured against retail StarCraft 1.23.10 data (`units.dat`, `weapons.dat`,
+`upgrades.dat`, `techdata.dat`, `images.dat`, `sfxdata.tbl`), button sets,
+and OpenBW rules (`tests/protoss_units_retail.rs`,
+`tests/protoss_buildings_retail.rs`):
+
+- **Pylon psi matrix & power.**  `UnitType::requires_psi` reads
+  `units.dat` flag bit `0x0008_0000` (`Nexus`, `Pylon`, `Assimilator`, and
+  `Stasis Cell` exempt; all other Protoss structures require power).
+  `psi_field_covers` uses the symmetric 16 x 10 OpenBW Pylon mask around
+  origin tiles; `placement_spot_for` and `placement_tiles_for` enforce Pylon
+  coverage in both simulation and UI build previews.  Unpowered structures
+  halt unit production, hangar queues, research/upgrades, `IsWorking`
+  animations, `Photon Cannon` firing/acquisition, detector vision, and
+  `Shield Battery` recharges (resuming seamlessly once a Pylon completes).
+- **Assimilator, warp-in, & tech tree.**  `Assimilator` is buildable on
+  Zerg creep (`placement_creep_ok_ro` and `placement_tiles_for`), uses
+  Probe 88 px reach (70 px for other Protoss structures), starts warp-in at
+  10% HP and 10% shields with 0 energy, auto-transitions an unqueued Probe
+  to `Order::Gather`, claims overlapping `Vespene Geyser` pools, and
+  restores neutral player-11 geysers with preserved gas on both
+  cancellation and destruction (completed or incomplete).  Warp-in grows
+  HP and shields proportionally and preserves damage (`last_damaged > 0`) on
+  completion.  `upgrade_level_requirement` gates `Plasma Shields` L2/L3 on
+  `Cybernetics Core` and Protoss Air Weapons/Armor on `Fleet Beacon`;
+  `research_unrecorded` validates `Order::Idle` before spending resources.
+- **Protoss units, heroes, & hangars.**  `Zealot` `Leg Enhancements` boosts
+  speed; `Dragoon` `Singularity Charge` adds +64 px to both weapon range
+  and acquisition range, and hero `Fenix (Dragoon)` (`78`) gets the +64 px
+  bonus while melee `Zeratul` (`75`) gets none.  `Carrier` and
+  `Gantrithor` (`82`, cap 8) queue real `uid::INTERCEPTOR` units at 25
+  minerals / 300 ticks (cap 4 -> 8 via `Carrier Capacity`), deploy real
+  Interceptors with a 10-tile leash and shield-recall behavior, decrement
+  parent hangar on Interceptor loss, and destroy attached Interceptors on
+  Carrier death.  `Reaver` and `Warbringer` (`81`, cap 10) queue real
+  ground-only `uid::SCARAB` units at 15 minerals / 105 ticks (cap 5 -> 10
+  via `Reaver Capacity`, 90-tick lifetime).  `Shuttle` rejects hallucination
+  passengers and imposes a >= 30-tick cooldown on unloaded `Reaver`s.
+- **Protoss spells & Shield Battery.**  `Arbiter` and `Danimoth` (`86`)
+  maintain a 160 px passive cloak field (`Status::passively_cloaked`) for
+  completed friendly non-building, non-hallucination, non-Arbiter units;
+  `vision.rs` and `sc_view` hide/render passively cloaked units identically
+  to active cloak.  `Stasis Field` (`+-48 px` box) skips
+  buildings/burrowed/transported/invincible units, kills hallucinations,
+  cancels active Ghost nukes, preserves shield and completed energy regen,
+  and blocks all damage/splash.  `Recall` has global range, pulls eligible
+  units in the `+-64 px` box to `free_spot_near` the Arbiter, cancels nukes,
+  and preserves `Cocoon`s.  `High Templar` `Psionic Storm` and all debuff
+  spells kill hallucinations immediately; `Hallucination` refuses
+  buildings/resources/hangar units; `Archon Warp` and `Dark Archon Meld`
+  cost 0 energy, merge over 300 ticks, sum kills/status timers, and start
+  completed `Dark Archon`s at 50 energy.  `Feedback` is implicit (no tech
+  research), rejects buildings/hallucinations/non-casters/0-energy targets
+  before energy spend, drains shields first then HP (`IgnoreArmor`), and
+  credits kills via caster unit ID; `Mind Control` drops caster shields to
+  0 and clears captured Dark Archon energy; `Maelstrom` (`+-48 px` box)
+  freezes organic units and kills organic hallucinations.  `Corsair`
+  `Disruption Web` disables ground units and `Bunker` occupants without
+  affecting air.  `Shield Battery` converts energy 1:2 into shields for
+  completed non-building Protoss units (excluding Interceptors/Scarabs) and
+  supports ground area recharge (`shield_battery_area`).
+- **Cards, overlays, HUD, & voices.**  `buttons.rs` wires Protoss card
+  conditions including Probe resource/build icons, `CanAttack` (hiding
+  Attack on `Shuttle`/`Observer`), `PoweredBuilding`, `CarrierAttack`,
+  `ReaverAttack`, `RechargeShields`, shared `MergeTemplar` (matching
+  Templar warp/meld tech slots on both High and Dark Templar and hiding on
+  hallucinations), and hangar queue capacity.  `unit_anim_spells.rs` renders
+  Protoss spell cues and overlays (`pshield` `424`, `sba*` `368..=370`, `esf*`
+  `365..=367`, `MaelHit` `998`, `PDaPsy*` `979..=981`, `halmind` `545`,
+  `recall` `391`, `PDaMyo*` `973..=975`, `Disrupt` `951`), while `sc_view`
+  HUD displays unpowered status, Carrier/Reaver hangar + queue counts, and
+  hallucination tags.  `voice::folder_for` maps Protoss heroes
+  (`74..=82, 86, 88, 98`).
+
+## Phase 4 — Pending retail fidelity items (2026-12-16)
+
+- **Spider Mine non-collision (`sim/movement.rs`).**  `collision_extents` now
+  excludes `uid::SPIDER_MINE` (matching `FUN_005a02e0` `NoCollide`), and
+  `free_spot_near` excludes burrowed units and `uid::SPIDER_MINE`, so waiting
+  or armed mines are neither nudged by moving units nor treated as ground
+  placement obstacles (`spider_mine_does_not_collide_while_waiting_to_burrow`).
+- **Air repulse edges & exemptions (`sim/movement.rs`).**  `apply_air_repulse`
+  excludes spell/special flyers (`SCANNER_SWEEP`, `DARK_SWARM`,
+  `DISRUPTION_WEB`, `SPIDER_MINE`, `SCARAB` alongside `INTERCEPTOR` and
+  `NUCLEAR_MISSILE`), skips `cannot_be_interrupted` states (`lift_phase`,
+  `Order::Die`, `Spell::YamatoGun` cast, and `AnimState::orders_blocked`), and
+  steers corners (`96`/`160`/`32`/`224`) and parallel map-edge headings
+  strictly inward
+  (`air_repulse_steers_inward_at_edges_and_respects_uninterruptible_states`).
+- **Neutral abandoned add-ons (`sim/alliances.rs`, `sim/lift.rs`, `sim/damage.rs`,
+  `sim/step.rs`, `sim/production.rs`, `sim/unit_queries.rs`).**  Abandoned
+  add-ons transfer to `NEUTRAL_PLAYER` (`11`) via `abandon_addon` on lift-off,
+  infestation, or completed-add-on parent death (incomplete add-ons still die
+  with their parent).  Neutral victims remain targetable by manual
+  `AttackUnit` and take normal armor/shield damage (`apply_damage` safely
+  falls back via `players.get`), without auto-aggro (`hostile`) or recording
+  victim losses / attacker kills, razings, or scores
+  (`abandoned_addon_is_neutral_gives_no_credit_and_survives_parent_death`,
+  `tests/reconstruction.rs`).
+- **Building landing crush & smooth re-lift (`sim/lift.rs`, `sim/orders.rs`).**
+  `landing_blocked` permits overlap with `is_crushable_by_landing` units
+  (non-invincible, non-stasised burrowed units, `LARVA`, and `SPIDER_MINE`)
+  and blocks on standing/invincible ground units; `land_building` crushes
+  matching units under the footprint.  When touchdown fails because a unit
+  walked underneath, `Order::Land` transitions into `Order::Lift` with
+  `lift_phase = Some((false, 0))` to ascend smoothly
+  (`landing_crushes_burrowed_larva_and_mine_and_smoothly_relifts_when_blocked`).
+- **Per-pair non-transitive alliances (`sim/mod.rs`, `sim/alliances.rs`,
+  `sim/unit_queries.rs`, `trigger.rs`, `aiscript.rs`, `multiplayer.rs`,
+  `replay.rs`).**  `World::alliances: [[u8; 12]; 12]` replaces transitive
+  `Player::team` equality for UMS scenarios (`apply_ums_alliances`), `Set
+  Alliance Status` action 57, `same_side`/`is_enemy`/`has_won`, AI enemy
+  checks, and `state_hash` (`sync_alliances_from_teams` keeps lobby team
+  games aligned) (`alliances_are_directed_and_non_transitive_across_world_triggers_and_ums`).
+- **SD `tunit.pcx` lobby ramps & HD detected enemy cloak (`team_colors.rs`,
+  `sc_view/minimap_cache.rs`, `sc_view/draw_world.rs`).**  `team_colors::shade`
+  and `shade_from_ramps` map all 16 retail `game/tunit.pcx` ramps (classic slots
+  plus Green, Pale Yellow, Tan, Pale Green, Bluish Grey, Cyan);
+  `App::enemy_cloaked` + HD `refract_rect` render detected cloaked enemies
+  refracted over displaced ground matching SD (`extra_lobby_colors_resolve_to_tunit_ramps`).
+
 

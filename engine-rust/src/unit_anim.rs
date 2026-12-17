@@ -18,6 +18,9 @@
 
 use std::collections::HashMap;
 
+#[path = "unit_anim_spells.rs"]
+mod unit_anim_spells;
+
 use crate::data::GameData;
 use crate::iscript::{AnimContext, AnimEvent, AnimState};
 use crate::sim::{Order, World};
@@ -158,6 +161,9 @@ pub mod anim {
     /// The Medic loops this while it heals (iscript 360: frames 68 / 85 and
     /// the heal sound, `playsnd 1018`).
     pub const SPECIAL_STATE_1: usize = 13;
+    /// Zerg buildings advance into this mid-morph (`order_IncompleteBuilding`
+    /// / `order_IncompleteMorphing`); some burrowed units hold it at rest.
+    pub const SPECIAL_STATE_2: usize = 14;
     /// Played once when the unit burrows / unburrows (Spider Mine: frames
     /// 8-11 with the dirt overlay 423 and sound 354).
     pub const BURROW: usize = crate::iscript::ANIM_BURROW;
@@ -176,6 +182,12 @@ pub const MATRIX_FRONT_IMAGE: u16 = 371;
 /// the unit.
 pub const MATRIX_BACK_IMAGE: u16 = 374;
 pub const IRRADIATE_IMAGE: u16 = 380;
+/// Zerg spell overlays (`images.dat` / `arr\images.tbl`): Ensnare 384..=386
+/// (`ensnare*`), Plague 388..=390 (`plague*`), Acid Spores 986..=997
+/// (`spores*`, 4 intensity stacks x 3 unit sizes).
+pub const ENSNARE_OVERLAY_IMAGE: u16 = 384;
+pub const PLAGUE_OVERLAY_IMAGE: u16 = 388;
+pub const ACID_SPORES_OVERLAY_IMAGE: u16 = 986;
 pub const RESTORATION_IMAGE: u16 = 967;
 pub const HEAL_IMAGE: u16 = 970;
 pub const OPTICAL_FLARE_HIT_IMAGE: u16 = 976;
@@ -539,7 +551,6 @@ impl Animator {
     /// Spell effects and sounds: the cues the simulation queued since the
     /// last step, and the overlays that last as long as a state does.
     fn step_spells(&mut self, world: &World) {
-        use crate::sim::SpellCueKind as K;
         let data = &*world.data;
         let mut rng = self.rng ^ 0x5bd1_e995;
         // New cues (at most the ones the world still keeps).
@@ -552,20 +563,8 @@ impl Animator {
                 continue;
             };
             let (x, y) = (u.x / 256, u.y / 256);
-            let slot = size_slot(data, u.type_id);
-            let (image, sound) = match cue.kind {
-                K::Stim => {
-                    rng = rng.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-                    (None, Some(STIM_SOUNDS[(rng >> 16) as usize % 2]))
-                }
-                K::LockdownHit => (None, None),
-                K::Restoration => (Some(RESTORATION_IMAGE + slot), Some(RESTORATION_SOUND)),
-                K::OpticalFlareCast => (None, Some(OPTICAL_FLARE_CAST_SOUND)),
-                K::OpticalFlareHit => (
-                    Some(OPTICAL_FLARE_HIT_IMAGE + slot),
-                    Some(OPTICAL_FLARE_HIT_SOUND),
-                ),
-            };
+            let (image, sound) =
+                unit_anim_spells::spell_cue_effect(data, &mut rng, cue.kind, u.type_id);
             if let Some(id) = sound {
                 self.sounds.push((id, x, y));
             }
@@ -584,33 +583,13 @@ impl Animator {
                 });
             }
         }
-        // Lasting overlays: the Lockdown field on a disabled unit, the Heal
-        // glow on a patient a Medic is working on.
         let mut wanted: Vec<(u32, u16)> = Vec::new();
-        for (i, u) in world.units.iter().enumerate().filter(|(_, u)| u.alive) {
-            if u.status.lockdown_ticks > 0 {
-                wanted.push((u.id, LOCKDOWN_FIELD_IMAGE + size_slot(data, u.type_id)));
-            }
-            // Defensive Matrix shell and Irradiate cloud, while they last.
-            if u.status.matrix_ticks > 0 {
-                let slot = size_slot(data, u.type_id);
-                wanted.push((u.id, MATRIX_FRONT_IMAGE + slot));
-                wanted.push((u.id, MATRIX_BACK_IMAGE + slot));
-            }
-            if u.status.irradiate_ticks > 0 {
-                wanted.push((u.id, IRRADIATE_IMAGE + size_slot(data, u.type_id)));
-            }
-            if world.medic_is_healing(i)
-                && let Some(p) = u.target.and_then(|t| world.unit(t))
-            {
-                let key = (p.id, HEAL_IMAGE + size_slot(data, p.type_id));
-                if !wanted.contains(&key) {
-                    wanted.push(key);
-                }
-            }
-        }
-        self.status
-            .retain(|k, t| wanted.contains(k) || !t.state.ended);
+        unit_anim_spells::collect_status_overlays(world, data, &mut wanted);
+        self.status.retain(|k, t| {
+            wanted.contains(k)
+                || (!(ACID_SPORES_OVERLAY_IMAGE..ACID_SPORES_OVERLAY_IMAGE + 12).contains(&k.1)
+                    && !t.state.ended)
+        });
         for key in wanted {
             let restart = self.status.get(&key).is_none_or(|t| t.state.ended);
             if restart && let Some(t) = Track::start(data, key.1, anim::INIT, 0) {
@@ -761,15 +740,17 @@ impl Animator {
         let working: Vec<u32> = world
             .units
             .iter()
-            .filter(|u| {
+            .enumerate()
+            .filter(|(i, u)| {
                 u.alive
                     && u.completed
                     && !u.lifted
+                    && world.building_powered(*i)
                     && data.unit(u.type_id).is_building()
                     && (!u.production.is_empty()
                         || matches!(u.order, Order::Research { .. } | Order::Upgrade { .. }))
             })
-            .map(|u| u.id)
+            .map(|(_, u)| u.id)
             .collect();
         self.work.retain(|id, _| working.contains(id));
         for id in working {
@@ -858,29 +839,51 @@ impl Animator {
         self.damage.retain(|k, _| wanted.contains(k));
     }
 
-    /// Zerg buildings forming from a drone show their construction image
-    /// (`zerg\\zbuild`, sized by `units.dat`) animating until complete.
-    /// A building morph (Hatchery to Lair, Creep Colony to Sunken...) is not
-    /// a drone construction and keeps the building's own art.
+    /// Zerg buildings forming from a drone or morphing show their construction
+    /// image (`zerg\zbuild`, sized by `units.dat`) advancing through
+    /// `Init -> SpecialState1 -> SpecialState2 -> AlmostBuilt`.
     fn step_construction(&mut self, world: &World) {
         let data = &*world.data;
         let mut rng = self.rng ^ 0x5bd1_e995;
         let mut forming: Vec<u32> = Vec::new();
         for u in world.units.iter().filter(|u| u.alive && !u.completed) {
-            let ty = data.unit(u.type_id);
+            let build_ty = u.morph_to.unwrap_or(u.type_id);
+            let ty = data.unit(build_ty);
             if !ty.is_building()
                 || ty.construction_image == 0
-                || world.players.get(u.owner as usize).map(|p| p.race)
-                    != Some(crate::sim::Race::Zerg)
-                || crate::sim::building_morph_source(u.type_id).is_some()
+                || !crate::sim::is_zerg_building(build_ty)
+                || (u.morph_to.is_none() && crate::sim::building_morph_source(u.type_id).is_some())
             {
                 continue;
             }
             forming.push(u.id);
+            let total = ty.build_time.max(1) as i32;
+            let rem = u.build_remaining.max(0);
+            let (want_img, want_anim) = if u.build_total > 0 && rem <= 16 {
+                (
+                    unit_image(data, build_ty).unwrap_or(ty.construction_image),
+                    anim::ALMOST_BUILT,
+                )
+            } else if u.build_total > 0 && rem < total / 2 {
+                (ty.construction_image, anim::SPECIAL_STATE_2)
+            } else if (u.build_total > 0 && rem < total * 3 / 4) || u.morph_to.is_some() {
+                (ty.construction_image, anim::SPECIAL_STATE_1)
+            } else {
+                (ty.construction_image, anim::INIT)
+            };
             let t = match self.construction.entry(u.id) {
-                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Occupied(mut e) => {
+                    if (e.get().image, e.get().anim) != (want_img, want_anim)
+                        && let Some(next) = Track::start(data, want_img, want_anim, 0)
+                    {
+                        *e.get_mut() = next;
+                    }
+                    e.into_mut()
+                }
                 std::collections::hash_map::Entry::Vacant(e) => {
-                    let Some(t) = Track::start(data, ty.construction_image, anim::INIT, 0) else {
+                    let Some(t) = Track::start(data, want_img, want_anim, 0)
+                        .or_else(|| Track::start(data, ty.construction_image, anim::INIT, 0))
+                    else {
                         continue;
                     };
                     e.insert(t)
@@ -1001,9 +1004,12 @@ impl Animator {
                     Some(anim::ALMOST_BUILT | anim::SPECIAL_STATE_1 | anim::CAST_SPELL)
                 );
                 let in_burrow = matches!(current, Some(anim::BURROW | anim::UNBURROW)) && !ended;
+                let lurker_burrowed = u.type_id == crate::ids::unit::LURKER && u.status.burrowed;
                 let want = if let Some(a) = burrow_change {
                     Some(a)
-                } else if in_burrow || (u.status.burrowed && current == Some(anim::BURROW)) {
+                } else if in_burrow
+                    || (u.status.burrowed && !lurker_burrowed && current == Some(anim::BURROW))
+                {
                     // Let the dig finish, then hold its last frame.
                     None
                 } else if let Some(a) = special {
@@ -1041,6 +1047,7 @@ impl Animator {
                         } else {
                             anim::GND_ATTK_TO_IDLE
                         }),
+                        None if u.status.burrowed => Some(anim::BURROW),
                         None => Some(anim::INIT),
                         _ => None,
                     }
@@ -1049,6 +1056,18 @@ impl Animator {
                     // A unit without that entry keeps its current pose.
                     if let Some(mut t) = Track::start(data, image, a, u.facing) {
                         t.frame = seen.track.as_ref().and_then(|o| o.frame);
+                        if a == anim::BURROW && burrow_change.is_none() {
+                            // Pre-burrowed unit on load/spawn: fast-forward
+                            // to the resting buried pose.
+                            for _ in 0..32 {
+                                let _ = t.tick(data, u.facing, &mut rng);
+                                t.sounds.clear();
+                                t.weapons.clear();
+                                if t.state.ended || t.state.ignore_rest {
+                                    break;
+                                }
+                            }
+                        }
                         seen.track = Some(t);
                     }
                     if a != anim::WALKING {
@@ -1261,7 +1280,20 @@ impl Animator {
             b.x = p.x;
             b.y = p.y;
             b.facing = facing;
-            let _ = b.track.tick(data, facing, &mut rng);
+            for (img, dx, dy) in b.track.tick(data, facing, &mut rng) {
+                if let Some(track) = Track::start(data, img, anim::INIT, facing) {
+                    spawned.push(Effect {
+                        image: img,
+                        x: p.x / 256 + dx as i32,
+                        y: p.y / 256 + dy as i32,
+                        facing,
+                        frame: 0,
+                        track,
+                        age: 0,
+                        flip: false,
+                    });
+                }
+            }
             for id in b.track.sounds.drain(..) {
                 self.sounds.push((id, p.x / 256, p.y / 256));
             }
@@ -1403,77 +1435,5 @@ impl Animator {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lo_files_give_their_used_slots_and_refuse_garbage() {
-        // Supply Depot shape: 2 frames, 22 slots, only slot 0 used.
-        let mut d = Vec::new();
-        d.extend_from_slice(&2u32.to_le_bytes());
-        d.extend_from_slice(&22u32.to_le_bytes());
-        d.extend_from_slice(&16u32.to_le_bytes());
-        d.extend_from_slice(&60u32.to_le_bytes());
-        for frame in 0..2 {
-            let _ = frame;
-            d.extend_from_slice(&[(-23i8) as u8, (-26i8) as u8]);
-            for _ in 1..22 {
-                d.extend_from_slice(&[127, 127]);
-            }
-        }
-        assert_eq!(parse_lo_slots(&d), Some(vec![(0, -23, -26)]));
-        assert_eq!(parse_lo_slots(&d[..20]), None, "cut short");
-        assert_eq!(parse_lo_slots(b"garbage"), None);
-        let mut huge = d.clone();
-        huge[4..8].copy_from_slice(&100_000u32.to_le_bytes());
-        assert_eq!(parse_lo_slots(&huge), None, "slot count capped");
-    }
-
-    #[test]
-    fn more_slots_burn_as_hit_points_fall() {
-        assert_eq!(burning_slots(5, 1.0), 0);
-        assert_eq!(burning_slots(5, 0.7), 0);
-        assert_eq!(burning_slots(5, 0.5), 3);
-        assert_eq!(burning_slots(5, 0.2), 5);
-        assert_eq!(burning_slots(1, 0.5), 1, "the depot's single fire");
-        assert_eq!(burning_slots(0, 0.1), 0);
-    }
-
-    #[test]
-    fn facings_follow_the_screen_compass() {
-        assert_eq!(facing_of(0, -10), 0, "up");
-        assert_eq!(facing_of(10, 0), 64, "right");
-        assert_eq!(facing_of(0, 10), 128, "down");
-        assert_eq!(facing_of(-10, 0), 192, "left");
-    }
-
-    /// Differential test against the retail direction routine
-    /// (`0x005692b0` with the arctangent search `0x00569120`): the engine's
-    /// floating-point `facing_of` must agree with the retail table lookup to
-    /// within one facing unit.  The retail table (64 ascending `tan * 256`
-    /// bounds) is rebuilt analytically, so no retail data is needed.
-    #[test]
-    fn facing_matches_the_retail_direction_routine() {
-        use crate::sim::{w15a04_direction, w16a04_signed_table_search};
-        let table: Vec<u32> = (0..0x40)
-            .map(|k| ((k as f64 * std::f64::consts::PI / 128.0).tan() * 256.0).round() as u32)
-            .collect();
-        let mut worst = 0;
-        for dy in (-300..=300).step_by(7) {
-            for dx in (-300..=300).step_by(7) {
-                if dx == 0 && dy == 0 {
-                    continue;
-                }
-                let retail =
-                    w15a04_direction(0, 0, dx, dy, |v| w16a04_signed_table_search(v, &table));
-                let retail = retail.rem_euclid(256);
-                let mine = facing_of(dx, dy) as i32;
-                let diff = (retail - mine).rem_euclid(256);
-                let diff = diff.min(256 - diff);
-                worst = worst.max(diff);
-                assert!(diff <= 1, "({dx},{dy}): retail {retail} engine {mine}");
-            }
-        }
-        assert!(worst <= 1);
-    }
-}
+#[path = "unit_anim_tests.rs"]
+mod tests;

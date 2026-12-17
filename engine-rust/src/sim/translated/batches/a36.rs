@@ -673,6 +673,14 @@ mod tests_agent36 {
     #[test]
     fn a36_place_nydus_canal_spawns_and_rejects_a_blocked_cursor() {
         let mut world = world();
+        // Nydus Canal requires creep (`OpenBW can_place_building`).
+        assert_eq!(
+            world.a36_place_nydus_canal(0, (320, 320)),
+            Err(SimError::InvalidTarget)
+        );
+        let hatch = world.spawn_px(0, uid::HATCHERY, 320, 448).unwrap();
+        world.units[hatch].completed = true;
+        world.mature_creep();
         let id = world.a36_place_nydus_canal(0, (320, 320)).unwrap();
         let unit = world.unit(id).unwrap();
         assert_eq!(unit.type_id, uid::NYDUS_CANAL);

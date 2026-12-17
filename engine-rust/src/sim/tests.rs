@@ -93,19 +93,19 @@ fn rescuable_units_are_nobodys_target_and_join_the_first_comer() {
     let hp = w.units[raynor].hp;
     assert!(!w.hostile(0, 2) && !w.hostile(2, 1) && w.hostile(0, 1));
     // The retail handler polls on the first tick (Backwater Station's
-    // Raynor line is on the first game frame), then every 15 ticks.
+    // Raynor line is on the first game frame), then every 8 ticks.
     w.step();
     assert_eq!(w.units[raynor].owner, 0, "rescued by the adjacent Marine");
     assert_eq!(w.units[marine].target, None);
     // One placed next to the Marine after the first poll waits for the
-    // next one (tick 16) without being shot.
+    // next one (tick 9) without being shot.
     let late = w.spawn(2, uid::MARINE, 100, 120).unwrap();
-    for _ in 0..14 {
+    for _ in 0..7 {
         w.step();
     }
-    assert_eq!(w.units[late].owner, 2, "tick 15: not polled yet");
+    assert_eq!(w.units[late].owner, 2, "tick 8: not polled yet");
     w.step();
-    assert_eq!(w.units[late].owner, 0, "tick 16: rescued");
+    assert_eq!(w.units[late].owner, 0, "tick 9: rescued");
     assert_eq!(w.units[raynor].hp, hp, "never attacked");
     assert_eq!(w.units[far].owner, 2, "nobody within reach");
     assert_eq!(w.units[held].owner, 2, "computers never rescue");
@@ -1532,19 +1532,14 @@ fn queue_order_uses_can_be_queued_not_highlight() {
 fn carrier_attack_waits_for_the_60_tick_launch_phase() {
     let mut w = open_world();
     let carrier = w.spawn(0, uid::CARRIER, 320, 320).unwrap();
-    w.players[0].minerals = 1000;
-    w.build_hangar_unit(w.units[carrier].id).unwrap();
+    w.units[carrier].hangar = 1;
     let enemy = w.spawn(1, uid::MARINE, 480, 320).unwrap();
     let start = w.units[enemy].hp;
     w.issue_order_id(w.units[carrier].id, 20, Some(w.units[enemy].id), None)
         .unwrap();
-    for _ in 0..59 {
-        w.step();
-    }
+    (0..59).for_each(|_| w.step());
     assert_eq!(w.units[enemy].hp, start, "launch phase is still running");
-    for _ in 0..15 {
-        w.step();
-    }
+    (0..15).for_each(|_| w.step());
     assert!(
         w.units[enemy].hp < start,
         "the interceptor launches after CUnit+0x55 reaches zero"
@@ -1587,6 +1582,7 @@ fn carrier_launches_interceptors_from_its_hangar() {
     let carrier = w.spawn(0, uid::CARRIER, 320, 320).unwrap();
     w.players[0].minerals = 1000;
     w.build_hangar_unit(w.units[carrier].id).unwrap();
+    (0..300).for_each(|_| w.step());
     assert_eq!(w.units[carrier].hangar, 1);
     let enemy = w.spawn(1, uid::MARINE, 480, 320).unwrap();
     let start = w.units[enemy].hp;
@@ -1805,7 +1801,7 @@ fn hatchery_larva_interval_is_37_status_updates() {
 }
 
 #[test]
-fn cancel_morph_returns_an_egg_to_its_larva() {
+fn cancel_morph_kills_the_egg_and_refunds_full_cost() {
     let mut w = open_world();
     let hatch = w.spawn(0, uid::HATCHERY, 320, 320).unwrap();
     w.units[hatch].completed = true;
@@ -1816,8 +1812,8 @@ fn cancel_morph_returns_an_egg_to_its_larva() {
     w.morph(id, uid::ZERGLING).unwrap();
     assert_eq!(w.units[larva].type_id, uid::EGG);
     w.cancel_morph(id).unwrap();
-    assert_eq!(w.units[larva].type_id, uid::LARVA);
-    assert!(w.units[larva].alive);
+    assert!(!w.units[larva].alive);
+    assert_eq!(w.players[0].minerals, 1000);
 }
 
 #[test]
@@ -2460,7 +2456,7 @@ fn enemy_predicate_uses_the_alliance_table() {
     let mut w = open_world();
     assert!(w.is_enemy(0, 1));
     assert!(!w.is_enemy(0, 0));
-    w.players[1].team = w.players[0].team;
+    w.set_alliance(0, 1, 1);
     assert!(!w.is_enemy(0, 1));
 }
 
@@ -2469,7 +2465,7 @@ fn same_side_predicate_matches_the_alliance_table() {
     let mut w = open_world();
     assert!(w.same_side(0, 0));
     assert!(!w.same_side(0, 1));
-    w.players[1].team = w.players[0].team;
+    w.set_alliance(0, 1, 1);
     assert!(w.same_side(0, 1));
 }
 
@@ -3586,6 +3582,8 @@ fn status_bits_18_19_and_pointer_100_are_exact() {
 #[test]
 fn shield_battery_marks_the_target_for_one_tick() {
     let mut w = open_world();
+    let pylon = w.spawn(0, uid::PYLON, 288, 320).unwrap();
+    w.units[pylon].completed = true;
     let battery = w.spawn(0, uid::SHIELD_BATTERY, 320, 320).unwrap();
     let zealot = w.spawn(0, uid::ZEALOT, 360, 320).unwrap();
     w.units[battery].completed = true;
@@ -3720,7 +3718,6 @@ fn destroyed_nuclear_silo_drops_its_missile_and_parent_link() {
     assert!(!w.units[silo].nuke_ready);
     assert_eq!(w.units[cc].addon, None);
 }
-
 #[test]
 fn field_091_clears_like_the_retail_initializer() {
     let mut w = open_world();

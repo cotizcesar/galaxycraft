@@ -1,6 +1,9 @@
 //! `impl App`: hud (moved out of `sc_view.rs` by scripts/split_impl.py).
 
 use super::*;
+fn unit_wf(u: &SimUnit, max_hp: i32) -> [u8; 4] {
+    galaxycraft::ui_art::wireframe_states(u.hp, max_hp, u.wireframe_randomizer as u32)
+}
 
 impl App {
     /// Select a few local units so headless captures show the selection HUD
@@ -567,8 +570,7 @@ impl App {
                 side,
             );
             // Damaged sections turn yellow, then red.
-            let states =
-                galaxycraft::ui_art::wireframe_states(u.hp, ty.hit_points_raw as i32, u.id);
+            let states = unit_wf(&u, ty.hit_points_raw as i32);
             if !console.draw_wireframe_hd(fb, u.type_id, rect, states, ty.has_shields) {
                 console.draw_wireframe(
                     fb,
@@ -1022,8 +1024,7 @@ impl App {
             }
             let side = (r.w.min(r.h) as f32 * 0.86).round() as i32;
             let rect = (r.x + (r.w - side) / 2, r.y + (r.h - side) / 2, side, side);
-            let states =
-                galaxycraft::ui_art::wireframe_states(u.hp, ty.hit_points_raw as i32, u.id);
+            let states = unit_wf(u, ty.hit_points_raw as i32);
             if !console.draw_wireframe_hd(fb, u.type_id, rect, states, ty.has_shields) {
                 console.draw_wireframe(fb, u.type_id, rect, None, states);
             }
@@ -1072,8 +1073,7 @@ impl App {
             }
             let side = (r.w.min(r.h) as f32 * 0.86).round() as i32;
             let rect = (r.x + (r.w - side) / 2, r.y + (r.h - side) / 2, side, side);
-            let states =
-                galaxycraft::ui_art::wireframe_states(c.hp, cty.hit_points_raw as i32, c.id);
+            let states = unit_wf(c, cty.hit_points_raw as i32);
             if !console.draw_wireframe_hd(fb, c.type_id, rect, states, cty.has_shields) {
                 console.draw_wireframe(fb, c.type_id, rect, None, states);
             }
@@ -1324,13 +1324,36 @@ impl App {
             _ => {}
         }
         if ty.is_building() {
+            if self
+                .world
+                .index_of(u.id)
+                .is_some_and(|i| !self.world.building_powered(i))
+            {
+                text(self, fb, control(self, -20), "Unpowered", false);
+            }
             return;
         }
-        if ty.rank != 0 {
+        if u.status.hallucination && u.owner as usize == self.local_player {
+            text(self, fb, control(self, -20), "Hallucination", false);
+        } else if ty.rank != 0 {
             let rank = string(self, 1302 + ty.rank as u16);
             text(self, fb, control(self, -20), &rank, false);
         }
-        let kills = format!("{} {}", string(self, STAT_KILLS), u.kills);
+        let kills = if galaxycraft::sim::is_carrier_reaver_family(u.type_id) {
+            format!(
+                "{} {}  [{}{}]",
+                string(self, STAT_KILLS),
+                u.kills,
+                u.hangar,
+                if u.hangar_queue.is_empty() {
+                    String::new()
+                } else {
+                    format!("+{}", u.hangar_queue.len())
+                }
+            )
+        } else {
+            format!("{} {}", string(self, STAT_KILLS), u.kills)
+        };
         text(self, fb, control(self, -21), &kills, false);
         // Armour then weapon boxes (shields first for Protoss, drawn by
         // `draw_hud_upgrade` in box 3).

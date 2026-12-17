@@ -22,13 +22,15 @@ impl World {
         self.nuke_warnings.clear();
         let n = self.units.len();
         for i in 0..n {
-            if !self.units[i].alive {
-                continue;
+            if self.units[i].alive {
+                self.update_timers(i);
+                self.update_construction(i);
+                self.update_production(i);
+            } else if self.units[i].in_transport.is_some() {
+                self.update_hidden_timers(i);
             }
-            self.update_timers(i);
-            self.update_construction(i);
-            self.update_production(i);
         }
+        self.advance_infestations();
         for i in 0..n {
             if !self.units[i].alive {
                 continue;
@@ -67,6 +69,9 @@ impl World {
         self.advance_recalls();
         self.update_pending_hits();
         self.update_projectiles();
+        self.update_hangar_units();
+        self.update_arbiter_cloak();
+        self.update_disruption_webs();
         self.advance_nuke_strikes();
         self.update_larva();
         self.update_vision();
@@ -74,7 +79,7 @@ impl World {
         // The first check runs on the first tick (the order's timer starts
         // at 0), before the triggers: Backwater Station's "Glad to see you,
         // boys" (needs Raynor rescued) shows on the first game frame of the
-        // retail recording.  Then every 15 ticks.
+        // retail recording.  Then every 8 ticks (`RESCUE_INTERVAL`).
         if (self.tick - 1).is_multiple_of(RESCUE_INTERVAL) {
             self.update_rescues();
         }
@@ -93,8 +98,22 @@ impl World {
     pub(super) fn update_timers(&mut self, i: usize) {
         let ty = self.data.unit(self.units[i].type_id).clone();
         if self.units[i].status.stasis_ticks > 0 {
-            // Stasis freezes the unit; its own timer still runs on the
-            // recovered eighth-tick status cadence.
+            // Stasis freezes the unit, while shields & completed energy still
+            // recharge (`OpenBW update_unit_values`); its timer ticks every 8th
+            // step.
+            if ty.has_shields && (!ty.is_building() || self.units[i].completed) {
+                let max = fp(ty.shield_points as i32);
+                if self.units[i].shields < max {
+                    self.units[i].shields =
+                        (self.units[i].shields + SHIELD_REGEN_PER_TICK).min(max);
+                }
+            }
+            if ty.flags & 0x0020_0000 != 0
+                && self.units[i].completed
+                && !self.units[i].status.hallucination
+            {
+                self.units[i].add_energy_fixed(ENERGY_REGEN_PER_TICK);
+            }
             if self.tick.is_multiple_of(ACID_SPORE_UPDATE_INTERVAL) {
                 self.units[i].status.stasis_ticks -= 1;
             }
@@ -108,13 +127,15 @@ impl World {
         self.units[i].tick_timer_087();
         // `0x005d91e0`: the recharge flag only survives the tick that set it.
         self.units[i].shield_recharged = false;
-        if ty.has_shields {
+        if ty.has_shields && (!ty.is_building() || self.units[i].completed) {
             let max = fp(ty.shield_points as i32);
             if self.units[i].shields < max {
                 self.units[i].shields = (self.units[i].shields + SHIELD_REGEN_PER_TICK).min(max);
             }
         }
-        if ty.regenerates() {
+        let operational =
+            self.units[i].completed || (self.units[i].morph_to.is_some() && ty.is_building());
+        if operational && ty.regenerates() {
             let max = ty.hit_points_raw as i32;
             if self.units[i].hp < max && self.units[i].hp > 0 {
                 self.units[i].hp = (self.units[i].hp + ZERG_REGEN_PER_TICK).min(max);
@@ -142,7 +163,10 @@ impl World {
             self.kill_unit(i);
             return;
         }
-        if ty.flags & 0x0020_0000 != 0 {
+        if ty.flags & 0x0020_0000 != 0
+            && self.units[i].completed
+            && !self.units[i].status.hallucination
+        {
             // Personal cloaking drains 10 (Ghost) or 13 (Wraith) energy in
             // 1/256 points per tick and suppresses the +8 regeneration, for
             // the documented net 18/256 and 21/256.  Every other energy user
@@ -162,7 +186,10 @@ impl World {
             };
             if cloak_drain > 0 {
                 let owner = self.units[i].owner as usize;
-                if !self.players[owner].cheats.infinite_energy
+                if !self
+                    .players
+                    .get(owner)
+                    .is_some_and(|p| p.cheats.infinite_energy)
                     && !self.units[i].spend_energy_fixed(cloak_drain)
                 {
                     self.units[i].status.cloaked = false;
@@ -192,9 +219,9 @@ impl World {
                 s.maelstrom_ticks = (s.maelstrom_ticks - 1).max(0);
             }
             s.stim_ticks = (s.stim_ticks - 1).max(0);
-            s.psi_storm_guard = s.psi_storm_guard.saturating_sub(1);
             s.disruption_ticks = (s.disruption_ticks - 1).max(0);
             s.revealed_ticks = (s.revealed_ticks - 1).max(0);
+            s.psi_storm_guard = s.psi_storm_guard.saturating_sub(1);
             (irradiate_due, plague_due, matrix_expired)
         };
         if let Some(absorbed) = matrix_expired {
@@ -278,12 +305,114 @@ impl World {
         }
     }
 
-    /// `Rescue Passive` (order 160): every [`RESCUE_INTERVAL`] ticks a unit
-    /// of a rescuable player joins the first human (not computer, not
-    /// rescuable) player with a unit within [`RESCUE_RANGE_PX`] of its box.  The
-    /// cadence is the retail handler's (`+0x54 = 0xf`, FACT); range and
-    /// rescuer rule are INFERENCE (the Wasteland enemy sits near Raynor and
-    /// must not take him; falsifier: a retail recording of that rescue).
+    /// Loaded units still regenerate HP, shields, energy, and tick status
+    /// timers (`OpenBW update_hidden_unit`).
+    pub(super) fn update_hidden_timers(&mut self, i: usize) {
+        let ty = self.data.unit(self.units[i].type_id).clone();
+        if self.units[i].status.stasis_ticks > 0 {
+            if self.tick.is_multiple_of(ACID_SPORE_UPDATE_INTERVAL) {
+                self.units[i].status.stasis_ticks -= 1;
+            }
+            return;
+        }
+        if ty.has_shields {
+            let max = fp(ty.shield_points as i32);
+            if self.units[i].shields < max {
+                self.units[i].shields = (self.units[i].shields + SHIELD_REGEN_PER_TICK).min(max);
+            }
+        }
+        if ty.regenerates() {
+            let max = ty.hit_points_raw as i32;
+            if self.units[i].hp < max && self.units[i].hp > 0 {
+                self.units[i].hp = (self.units[i].hp + ZERG_REGEN_PER_TICK).min(max);
+            }
+        }
+        if ty.flags & 0x0020_0000 != 0
+            && self.units[i].completed
+            && !self.units[i].status.hallucination
+        {
+            self.units[i].add_energy_fixed(ENERGY_REGEN_PER_TICK);
+        }
+        if self.tick.is_multiple_of(ACID_SPORE_UPDATE_INTERVAL) {
+            let s = &mut self.units[i].status;
+            s.tick_acid_spores();
+            s.lockdown_ticks = (s.lockdown_ticks - 1).max(0);
+            s.irradiate_ticks = (s.irradiate_ticks - 1).max(0);
+            s.plague_ticks = (s.plague_ticks - 1).max(0);
+            s.ensnare_ticks = (s.ensnare_ticks - 1).max(0);
+            s.maelstrom_ticks = (s.maelstrom_ticks - 1).max(0);
+        }
+    }
+
+    /// Advance Queens currently infesting a Command Center (`OpenBW
+    /// order_InfestingCommandCenter` / `order_InfestedCommandCenter`).
+    pub(super) fn advance_infestations(&mut self) {
+        for q in 0..self.units.len() {
+            let Some((cc_id, ticks)) = self.units[q].infesting else {
+                continue;
+            };
+            if self.units[q].alive {
+                self.units[q].infesting = None;
+                continue;
+            }
+            if ticks > 1 {
+                self.units[q].infesting = Some((cc_id, ticks - 1));
+                continue;
+            }
+            self.units[q].infesting = None;
+            let q_owner = self.units[q].owner;
+            if let Some(c) = self.index_of(cc_id) {
+                let cc_max = self.data.unit(uid::COMMAND_CENTER).hit_points_raw as i32;
+                let infestable = self.units[c].alive
+                    && self.units[c].completed
+                    && !self.units[c].lifted
+                    && !self.units[c].invincible
+                    && self.units[c].type_id == uid::COMMAND_CENTER
+                    && self.units[c].hp * 2 < cc_max;
+                if infestable {
+                    if let Some(addon_id) = self.units[c].addon.take()
+                        && let Some(a) = self.index_of(addon_id)
+                    {
+                        if self.units[a].completed {
+                            self.abandon_addon(a);
+                        } else {
+                            self.kill_unit(a);
+                        }
+                    }
+                    let inf_max =
+                        self.data.unit(uid::INFESTED_COMMAND_CENTER).hit_points_raw as i32;
+                    let (cx, cy) = (self.units[c].x / fp(1), self.units[c].y / fp(1));
+                    self.units[c].type_id = uid::INFESTED_COMMAND_CENTER;
+                    self.units[c].owner = q_owner;
+                    self.units[c].hp = inf_max;
+                    self.units[c].shields = 0;
+                    self.units[c].status.parasite = false;
+                    self.units[c].status.parasite_mask = 0;
+                    self.units[c].production.clear();
+                    self.units[c].queue.clear();
+                    self.units[c].order = Order::Idle;
+                    self.units[c].order_row = 0;
+                    self.units[c].rally = Some((cx, cy));
+                }
+            }
+            let (qx, qy) = (self.units[q].x, self.units[q].y);
+            let spot = self.free_spot_near(q, (qx, qy)).unwrap_or((qx, qy));
+            self.units[q].x = spot.0;
+            self.units[q].y = spot.1;
+            self.units[q].alive = true;
+            self.units[q].order = Order::Idle;
+            self.units[q].order_row = 0;
+            self.units[q].path.clear();
+            self.units[q].path_goal = None;
+        }
+    }
+
+    /// `Rescue Passive` (`0x0063bef0` / `0x005a57f0`): every [`RESCUE_INTERVAL`]
+    /// ticks a unit of a rescuable player checks whether any human (not
+    /// computer, not rescuable) unit's `units.dat` box overlaps the
+    /// `[ux - 64, uy - 64, ux + 64, uy + 64)` square around its centre.
+    /// Grounded Resource Depots (`0x005b6170`) transfer the entire
+    /// rescuable player's force; other units transfer individually.
     pub(super) fn update_rescues(&mut self) {
         if !self.players.iter().any(|p| p.rescuable) {
             return;
@@ -298,20 +427,50 @@ impl World {
             {
                 continue;
             }
-            let rescuer = self.units.iter().enumerate().find(|&(j, o)| {
-                o.alive
-                    && (o.owner as usize) < 8
-                    && !self
+            let (ux, uy) = (u.x / fp(1), u.y / fp(1));
+            let rescuer = self.units.iter().find(|o| {
+                if !o.alive
+                    || (o.owner as usize) >= 8
+                    || self
                         .players
                         .get(o.owner as usize)
                         .is_none_or(|p| p.rescuable || p.defeated || p.is_computer)
-                    && !is_resource_type(o.type_id)
-                    && o.type_id != uid::START_LOCATION
-                    && self.box_gap_px(i, j) <= RESCUE_RANGE_PX
+                    || is_resource_type(o.type_id)
+                    || o.type_id == uid::START_LOCATION
+                {
+                    return false;
+                }
+                let (ox, oy) = (o.x / fp(1), o.y / fp(1));
+                let (ol, ot, or, ob) = self.data.unit(o.type_id).dimensions.rect_at((ox, oy));
+                or >= ux - RESCUE_RANGE_PX
+                    && ol < ux + RESCUE_RANGE_PX
+                    && ob >= uy - RESCUE_RANGE_PX
+                    && ot < uy + RESCUE_RANGE_PX
             });
-            if let Some(owner) = rescuer.map(|(_, o)| o.owner) {
-                self.units[i].owner = owner;
-                self.rescues.push((self.units[i].id, owner));
+            if let Some(owner) = rescuer.map(|o| o.owner) {
+                let u = &self.units[i];
+                let old_owner = u.owner;
+                let is_depot = (u.completed || matches!(u.type_id, uid::LAIR | uid::HIVE))
+                    && !u.lifted
+                    && matches!(
+                        u.type_id,
+                        uid::COMMAND_CENTER | uid::NEXUS | uid::HATCHERY | uid::LAIR | uid::HIVE
+                    );
+                if is_depot {
+                    for k in &mut self.units {
+                        if k.alive
+                            && k.owner == old_owner
+                            && !is_resource_type(k.type_id)
+                            && k.type_id != uid::START_LOCATION
+                        {
+                            k.owner = owner;
+                            self.rescues.push((k.id, owner));
+                        }
+                    }
+                } else {
+                    self.units[i].owner = owner;
+                    self.rescues.push((self.units[i].id, owner));
+                }
             }
         }
     }
@@ -389,9 +548,11 @@ impl World {
         // The game ends when everyone still standing is on one side (a lone
         // survivor, or one team in a team game); `winner` names the side's
         // first player and `has_won` answers for the whole side.
-        let one_side = alive_players
-            .iter()
-            .all(|&p| alive_players.first().is_none_or(|&f| self.same_side(p, f)));
+        let one_side = alive_players.iter().all(|&p| {
+            alive_players
+                .first()
+                .is_none_or(|&f| self.same_side(p, f) && self.same_side(f, p))
+        });
         if one_side {
             self.winner = alive_players.first().copied();
         }

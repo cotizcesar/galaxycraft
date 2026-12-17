@@ -107,9 +107,15 @@ pub const SPIDER_MINE_ARM_TICKS: i64 = SPIDER_MINE_WAIT_FRAMES + SPIDER_MINE_BUR
 pub const SPIDER_MINE_SEEK_PX: i32 = 96;
 pub const SPIDER_MINE_CHASE_PX: i32 = 576;
 pub const SPIDER_MINE_BLAST_PX: i32 = 30;
-/// Hatchery/Lair/Hive larva interval: 37 status updates (`0x25` reloaded by
-/// `0x5dfa06`), one status update every 8 logical ticks.
-pub const LARVA_SPAWN_TICKS: i32 = 37 * 8;
+/// Hatchery/Lair/Hive larva interval (OpenBW `secondary_order_SpawningLarva`):
+/// `0x25` (37) decrements on a 9-frame `order_process_timer` cycle, spawning
+/// on the 38th cycle (`38 * 9 = 342` frames; `0x5dfa06` reloads `0x25`, or
+/// `3` -> `4 * 9 = 36` when all spawn spots are blocked).
+pub const LARVA_SPAWN_TICKS: i32 = 38 * 9;
+pub const LARVA_RETRY_TICKS: i32 = 4 * 9;
+/// Queen infestation duration inside a Command Center (OpenBW
+/// `order_InfestingCommandCenter`: `remaining_build_time = 60`).
+pub const INFEST_TICKS: i32 = 60;
 /// Carrier/Reaver hangar limits before upgrades.
 pub const CARRIER_HANGAR: u8 = 4;
 pub const REAVER_HANGAR: u8 = 5;
@@ -538,6 +544,10 @@ pub struct Status {
     pub maelstrom_ticks: i32,
     pub disruption_ticks: i32,
     pub parasite: bool,
+    /// Per-player bitmask of who cast Parasite on this unit (OpenBW
+    /// `parasite_flags`).  `parasite` stays true whenever this mask is
+    /// non-zero.
+    pub parasite_mask: u16,
     /// `CUnit+0x121`: per-unit 8-bit mask, OR-merged on morph/merge
     /// (`0x005c1fe0`/`0x005c206d`).
     pub status_mask_121: u8,
@@ -545,6 +555,7 @@ pub struct Status {
     pub status_mask_123: u8,
     pub optical_flare_ticks: i32,
     pub cloaked: bool,
+    pub passively_cloaked: bool,
     pub burrowed: bool,
     pub sieged: bool,
     /// Scanner Sweep / detector reveal timer.
@@ -629,6 +640,7 @@ impl Status {
             self.acid_spore_ticks = other.acid_spore_ticks;
         }
         self.parasite |= other.parasite;
+        self.parasite_mask |= other.parasite_mask;
         self.status_mask_121 |= other.status_mask_121;
         self.status_mask_123 |= other.status_mask_123;
     }
@@ -825,6 +837,22 @@ pub enum SpellCueKind {
     OpticalFlareCast,
     /// Optical Flare blinded the unit.
     OpticalFlareHit,
+    /// Shields absorbed damage (`thingy\pshield.grp` overlay).
+    ShieldHit,
+    /// Shield Battery recharged shields (`thingy\pbaGlow` / recharge cue).
+    RechargeShields,
+    /// Stasis Field froze the target (`thingy\stasis`).
+    StasisHit,
+    /// Maelstrom stunned the organic target (`thingy\MaelHit.grp`).
+    MaelstromHit,
+    /// Feedback drained energy and damaged the target.
+    FeedbackHit,
+    /// Mind Control captured the target (`thingy\halmind.grp`).
+    MindControlHit,
+    /// Recall warped the target (`thingy\recall.grp`).
+    RecallWarp,
+    /// Hallucination created illusions (`thingy\halluc`).
+    HallucinationCast,
 }
 
 /// One spell event for the renderer (see [`World::spell_cues`]).
@@ -944,7 +972,15 @@ pub struct SimUnit {
     /// Resource capacity for mineral fields/geysers.
     pub resource_amount: i32,
     /// For Zerg eggs: the unit that will hatch when construction finishes.
+    /// For morphing Zerg buildings: the target building type while `type_id`
+    /// remains the source building (`OpenBW order_ZergBuildingMorph`).
     pub morph_to: Option<u16>,
+    /// Previous unit HP before morphing into a Zerg building/egg, restored on
+    /// cancel (`OpenBW previous_hp`).
+    pub morph_prev_hp: i32,
+    /// Active Queen infestation timer `(queen_id, ticks_remaining)` on a
+    /// Terran Command Center (`OpenBW order_InfestingCommandCenter`).
+    pub infesting: Option<(u32, i32)>,
     /// Last damage tick, for damage overlays/telemetry.
     pub last_damaged: u64,
     /// Trigger action 43 (Set Invincibility) or a UPRP invincible slot.
@@ -981,6 +1017,8 @@ pub struct SimUnit {
     /// Interceptors (Carrier) or scarabs (Reaver) currently in the hangar.
     pub hangar: u8,
     pub hangar_capacity: u8,
+    pub hangar_queue: VecDeque<u16>,
+    pub hangar_timer: i32,
     /// Personal weapon cooldown used by carriers and reavers, whose attack is
     /// driven by a launched unit rather than a normal weapon row.
     pub special_cooldown: i32,
@@ -1077,6 +1115,8 @@ pub struct SimUnit {
     /// Number of weapon events fired, used to select the repeat-attack
     /// animation instead of the initial attack animation.
     pub attacks_fired: u32,
+    /// Per-unit wireframe section-damage permutation seed (`0..=255`).
+    pub wireframe_randomizer: u8,
 }
 
 impl SimUnit {
@@ -1591,7 +1631,11 @@ impl SimUnit {
     /// (0 = none, 2 = fully cloaked).  Rust cloaks atomically, so there is
     /// no intermediate 1.
     pub fn cloak_state(&self) -> u8 {
-        if self.status.cloaked { 2 } else { 0 }
+        if self.status.cloaked || self.status.passively_cloaked {
+            2
+        } else {
+            0
+        }
     }
 
     /// `0x005b3a00`: true when the unit is neither hidden (transport/mine
@@ -1824,6 +1868,8 @@ pub enum SimError {
     NotEnoughEnergy,
     /// A Protoss structure is outside every Pylon power field.
     Unpowered,
+    /// A Zerg structure that requires creep was placed off creep.
+    RequiresCreep,
     Unsupported,
 }
 
@@ -1870,6 +1916,9 @@ pub struct World {
     /// 9 attack unreachable.
     pub ai_region_states: Vec<Vec<u8>>,
     pub players: Vec<Player>,
+    /// Directed per-pair alliance matrix (`alliances[from][to]`: `0` enemy,
+    /// `1` ally, `2` allied victory).
+    pub alliances: [[u8; 12]; 12],
     pub units: Vec<SimUnit>,
     pub next_id: u32,
     pub tick: u64,
@@ -1980,49 +2029,12 @@ pub fn is_ghost_type(type_id: u16) -> bool {
     matches!(type_id, uid::GHOST | 16 | 99 | 100 | 104)
 }
 
-fn caster_can_cast(type_id: u16, spell: Spell) -> bool {
-    match spell {
-        Spell::StimPacks => is_marine_type(type_id) || is_firebat_type(type_id),
-        Spell::Lockdown => is_ghost_type(type_id),
-        Spell::EmpShockwave | Spell::DefensiveMatrix | Spell::Irradiate => {
-            type_id == uid::SCIENCE_VESSEL
-        }
-        // 19 = Jim Raynor's Vulture (Wasteland, Backwater Station).
-        Spell::SpiderMines => matches!(type_id, uid::VULTURE | 19),
-        Spell::ScannerSweep => type_id == uid::COMSAT_STATION,
-        Spell::TankSiegeMode => matches!(type_id, uid::SIEGE_TANK | uid::SIEGE_MODE),
-        Spell::YamatoGun => type_id == uid::BATTLECRUISER,
-        Spell::CloakingField => type_id == uid::WRAITH,
-        Spell::PersonnelCloaking => is_ghost_type(type_id),
-        Spell::Burrowing => matches!(
-            type_id,
-            uid::DRONE
-                | uid::ZERGLING
-                | uid::HYDRALISK
-                | uid::LURKER
-                | uid::DEFILER
-                | uid::INFESTED_TERRAN
-        ),
-        Spell::SpawnBroodlings | Spell::Ensnare | Spell::Parasite | Spell::Infestation => {
-            type_id == uid::QUEEN
-        }
-        Spell::DarkSwarm | Spell::Plague | Spell::Consume => type_id == uid::DEFILER,
-        Spell::PsionicStorm | Spell::Hallucination | Spell::ArchonWarp => {
-            type_id == uid::HIGH_TEMPLAR
-        }
-        Spell::Recall | Spell::StasisField => type_id == uid::ARBITER,
-        Spell::Restoration | Spell::OpticalFlare | Spell::Healing => type_id == uid::MEDIC,
-        Spell::DisruptionWeb => type_id == uid::CORSAIR,
-        Spell::MindControl | Spell::Feedback | Spell::Maelstrom => type_id == uid::DARK_ARCHON,
-        Spell::DarkArchonMeld => type_id == uid::DARK_TEMPLAR,
-        Spell::LurkerAspect => type_id == uid::HYDRALISK,
-    }
-}
+pub use spells::can_burrow;
 
 fn default_hangar_capacity(type_id: u16) -> u8 {
     match type_id {
-        uid::CARRIER => CARRIER_HANGAR,
-        uid::REAVER => REAVER_HANGAR,
+        uid::CARRIER | 82 => CARRIER_HANGAR,
+        uid::REAVER | 81 => REAVER_HANGAR,
         // The Vulture's three Spider Mines reuse the hangar counter (19 =
         // Jim Raynor's Vulture).
         uid::VULTURE | 19 => 3,
@@ -2288,7 +2300,7 @@ fn is_terran_building(type_id: u16) -> bool {
 
 /// Zerg buildings are the contiguous block 130..=150 in `units.dat`
 /// (Infested Command Center through Extractor).
-fn is_zerg_building(type_id: u16) -> bool {
+pub fn is_zerg_building(type_id: u16) -> bool {
     (130..=150).contains(&type_id)
 }
 
@@ -2313,33 +2325,10 @@ fn requirement_equivalent(required: u16, actual: u16) -> bool {
         )
 }
 
-/// Source building for each Zerg building morph.
-/// The Pylon psi field: 16 x 10 tiles around the Pylon, rounded at the
-/// corners.  INFERENCE: this is the field table BWAPI documents for the
-/// retail game (`bPsiFieldMask`), indexed by the tile offset of the point
-/// from the Pylon (C-style truncating division), not measured here.
-pub const PSI_FIELD: [[bool; 16]; 10] = {
-    const O: bool = false;
-    const X: bool = true;
-    [
-        [O, O, O, O, O, X, X, X, X, X, X, O, O, O, O, O],
-        [O, O, X, X, X, X, X, X, X, X, X, X, X, X, O, O],
-        [O, X, X, X, X, X, X, X, X, X, X, X, X, X, X, O],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X],
-        [O, X, X, X, X, X, X, X, X, X, X, X, X, X, X, O],
-        [O, O, X, X, X, X, X, X, X, X, X, X, X, X, O, O],
-        [O, O, O, O, O, X, X, X, X, X, X, O, O, O, O, O],
-    ]
+pub use protoss::{
+    ARCHON_MERGE_TICKS, INTERCEPTOR_BUILD_TICKS, PSI_FIELD, SCARAB_BUILD_TICKS,
+    SCARAB_LIFETIME_TICKS, psi_field_covers,
 };
-
-/// Whether a point `(dx, dy)` px from a Pylon's centre is in its field.
-pub fn psi_field_covers(dx: i32, dy: i32) -> bool {
-    let (col, row) = (dx / 32 + 8, dy / 32 + 5);
-    (0..16).contains(&col) && (0..10).contains(&row) && PSI_FIELD[row as usize][col as usize]
-}
 
 pub fn building_morph_source(target: u16) -> Option<u16> {
     Some(match target {
@@ -2476,7 +2465,6 @@ fn spell_range(spell: Spell) -> i32 {
         | Spell::Plague
         | Spell::Ensnare
         | Spell::DisruptionWeb
-        | Spell::Recall
         | Spell::OpticalFlare
         | Spell::Restoration
         | Spell::Healing
@@ -2488,6 +2476,7 @@ fn spell_range(spell: Spell) -> i32 {
         | Spell::YamatoGun
         | Spell::Lockdown
         | Spell::Hallucination => 9,
+        Spell::Recall => return i32::MAX / 2,
         // OpenBW `order_CastDefensiveMatrix`: the Science Vessel casts it
         // from its sight range (10 tiles).
         Spell::DefensiveMatrix => 10,
@@ -2548,7 +2537,9 @@ pub use translated::*;
 
 // `impl World` split by subsystem (scripts/split_impl.py).
 mod alliances;
-pub use alliances::{OWNR_RESCUE_PASSIVE, RESCUE_INTERVAL, RESCUE_RANGE_PX, trigger_owner};
+pub use alliances::{
+    NEUTRAL_PLAYER, OWNR_RESCUE_PASSIVE, RESCUE_INTERVAL, RESCUE_RANGE_PX, trigger_owner,
+};
 mod animation;
 mod combat;
 mod creep_power;
@@ -2557,6 +2548,8 @@ mod lift;
 mod movement;
 mod nuke;
 mod orders;
+mod protoss;
+mod zerg;
 use lift::{addon_parent, can_lift_building, placement_rect};
 mod production;
 mod projectiles;

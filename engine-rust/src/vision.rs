@@ -358,6 +358,22 @@ impl World {
                 ty.is_flyer(),
                 &self.terrain,
             );
+            // Parasited units grant their sight range to the casting player(s)
+            // (`OpenBW refresh_unit_vision`).
+            if u.status.parasite_mask != 0 {
+                for p in 0..self.players.len().min(16) {
+                    if u.status.parasite_mask & (1u16 << p) != 0 {
+                        vision.reveal(
+                            p as u8,
+                            u.x / 256,
+                            u.y / 256,
+                            range,
+                            ty.is_flyer(),
+                            &self.terrain,
+                        );
+                    }
+                }
+            }
         }
         let from: Vec<u16> = self.players.iter().map(|p| p.vision_from).collect();
         vision.share(&from);
@@ -429,6 +445,17 @@ impl World {
         if target.status.revealed_ticks > 0 {
             return true;
         }
+        // Parasite reveals the host unit to the caster and shared-vision allies
+        // (`OpenBW unit_calculate_detected_flags`).
+        if target.status.parasite_mask != 0 {
+            for p in 0..self.players.len().min(16) {
+                if target.status.parasite_mask & (1u16 << p) != 0
+                    && self.shares_vision(observer_owner, p as u8)
+                {
+                    return true;
+                }
+            }
+        }
         // OpenBW `unit_calculate_detected_flags`: a unit under Defensive
         // Matrix, Lockdown, Maelstrom, Irradiate, Ensnare, Stasis, Plague
         // or Acid Spores is detected by everyone (the effect gives it
@@ -442,14 +469,15 @@ impl World {
             || s.stasis_ticks > 0
             || s.plague_ticks > 0
             || s.acid_spores > 0;
-        if (target.status.cloaked || target.status.burrowed)
+        let cloaked = target.status.cloaked || target.status.passively_cloaked;
+        if (cloaked || target.status.burrowed)
             && afflicted
             && (!self.fog_of_war
                 || self.is_visible_to(observer_owner, target.x / 256, target.y / 256))
         {
             return true;
         }
-        if !target.status.cloaked && !target.status.burrowed {
+        if !cloaked && !target.status.burrowed {
             return !self.fog_of_war
                 || self.is_visible_to(observer_owner, target.x / 256, target.y / 256);
         }
@@ -468,6 +496,7 @@ impl World {
             // disabled (Lockdown, Stasis, Maelstrom) and not blinded.
             if !dty.is_detector()
                 || !detector.completed
+                || !self.building_powered(didx)
                 || detector.status.hallucination
                 || detector.status.optical_flare_ticks > 0
                 || detector.status.lockdown_ticks > 0

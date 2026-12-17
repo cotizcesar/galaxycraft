@@ -241,9 +241,8 @@ pub fn upgrade_level_requirement(upgrade_id: u8, current_level: u8) -> &'static 
         upgrade::PROTOSS_GROUND_ARMOR | upgrade::PROTOSS_GROUND_WEAPONS => {
             &[unit::TEMPLAR_ARCHIVES]
         }
-        upgrade::PROTOSS_AIR_ARMOR
-        | upgrade::PROTOSS_AIR_WEAPONS
-        | upgrade::PROTOSS_PLASMA_SHIELDS => &[unit::FLEET_BEACON],
+        upgrade::PROTOSS_PLASMA_SHIELDS => &[unit::CYBERNETICS_CORE],
+        upgrade::PROTOSS_AIR_ARMOR | upgrade::PROTOSS_AIR_WEAPONS => &[unit::FLEET_BEACON],
         upgrade::ADRENAL_GLANDS => &[unit::HIVE],
         _ => &[],
     }

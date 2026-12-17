@@ -1641,7 +1641,8 @@ fn wheel_label(
         Act::Nuke => "Nuclear Strike".into(),
         Act::Heal => "Heal".into(),
         Act::Infest => "Infest".into(),
-        Act::SpawnLarva => "Spawn Larva".into(),
+        Act::BuildNydusExit => "Place Nydus Exit".into(),
+        Act::SpawnLarva => "Select Larva".into(),
         Act::RechargeShields => "Recharge Shields".into(),
         Act::PlaceBeacon => "Place Beacon".into(),
         Act::CancelLast
@@ -1728,8 +1729,8 @@ fn wheel_page_for_selection(world: &World, units: &[SimUnit], card_set: Option<u
         entries.push(WheelEntry {
             set: set_for(&units[0]),
             slot,
-            act: Act::of(b.act),
-            label: wheel_label(world, b, Act::of(b.act)),
+            act: Act::of_button(b),
+            label: wheel_label(world, b, Act::of_button(b)),
             tooltip: button_tooltip_text(raw),
             icon: b.icon,
             enabled,
@@ -1752,7 +1753,7 @@ fn wheel_pages_for(world: &World, unit: &SimUnit) -> Vec<WheelPage> {
             .unwrap_or(0)
     };
     let entry = |set: Option<u16>, slot: usize, b: &galaxycraft::button_sets::Button| {
-        let act = Act::of(b.act);
+        let act = Act::of_button(b);
         let enabled = state(world, unit, b) == Some(ButtonState::Enabled);
         let string_id = if !enabled && b.disabled_string != 0 {
             b.disabled_string
@@ -1791,7 +1792,7 @@ fn wheel_pages_for(world: &World, unit: &SimUnit) -> Vec<WheelPage> {
     }
     for (slot, entry_) in base.iter().enumerate() {
         let Some((b, _)) = entry_ else { continue };
-        let act = Act::of(b.act);
+        let act = Act::of_button(b);
         if act == Act::Card {
             continue;
         }
@@ -1802,7 +1803,7 @@ fn wheel_pages_for(world: &World, unit: &SimUnit) -> Vec<WheelPage> {
     // (all their entries are Build/DroneBuild; the Cancel card is skipped).
     for set_id in build_sets {
         for b in set_of(set_id as usize) {
-            let act = Act::of(b.act);
+            let act = Act::of_button(b);
             let slot = (b.pos as usize).wrapping_sub(1);
             if matches!(act, Act::Build | Act::DroneBuild)
                 && slot < 9
@@ -4395,23 +4396,6 @@ fn supply_labels(strings: &galaxycraft::tables::StringTable, race: Race) -> [Str
         _ => 1,
     };
     [821u16, 815, 818, 824].map(|id| strings.get(id + k - 1).unwrap_or("").to_string())
-}
-
-/// `stat_txt.tbl` id (1-based) of the error a refused order shows:
-/// minerals 850, gas 851, supply 844/845/846 by race, energy 864.
-fn stat_error_id(e: galaxycraft::sim::SimError, race: Race) -> Option<u16> {
-    use galaxycraft::sim::SimError;
-    Some(match e {
-        SimError::NotEnoughMinerals => 850,
-        SimError::NotEnoughGas => 851,
-        SimError::NotEnoughSupply => match race {
-            Race::Zerg => 844,
-            Race::Protoss => 846,
-            _ => 845,
-        },
-        SimError::NotEnoughEnergy => 864,
-        _ => return None,
-    })
 }
 
 /// In-game trigger text (content px, see `draw_hud`): ink widths 603 / 376
@@ -9548,7 +9532,7 @@ mod menu_frame_tests {
 
     #[test]
     fn refused_orders_map_to_the_retail_error_rows() {
-        use super::stat_error_id;
+        use super::game_loop::stat_error_id;
         use galaxycraft::sim::{Race, SimError};
         assert_eq!(
             stat_error_id(SimError::NotEnoughMinerals, Race::Terran),
@@ -9570,6 +9554,10 @@ mod menu_frame_tests {
         assert_eq!(
             stat_error_id(SimError::NotEnoughEnergy, Race::Terran),
             Some(864)
+        );
+        assert_eq!(
+            stat_error_id(SimError::RequiresCreep, Race::Zerg),
+            Some(860)
         );
         assert_eq!(stat_error_id(SimError::Unsupported, Race::Terran), None);
         assert_eq!(super::STAT_CANT_BUILD_THERE, 856);
