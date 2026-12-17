@@ -2450,7 +2450,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x005a574f	FUN_005a574f	26	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02448_005a574f_FUN_005a574f.c	1	engine-rust/src/sim/translated/batches/a12.rs	translated
 0x005a5770	FUN_005a5770	24	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02449_005a5770_FUN_005a5770.c	1	engine-rust/src/sim/translated/batches/a12.rs	translated
 0x005a5790	FUN_005a5790	39	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02450_005a5790_FUN_005a5790.c	1	engine-rust/src/sim/translated/batches/a12.rs	translated
-0x005a57f0	FUN_005a57f0	311	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02451_005a57f0_FUN_005a57f0.c	4	engine-rust/docs/CAMPAIGN-TERRAN.md;engine-rust/src/sim/alliances.rs;engine-rust/src/sim/step.rs;engine-rust/src/sim/translated/batches/a23.rs	translated
+0x005a57f0	FUN_005a57f0	311	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02451_005a57f0_FUN_005a57f0.c	5	engine-rust/docs/CAMPAIGN-TERRAN.md;engine-rust/docs/TRANSLATED-INTEGRATION.md;engine-rust/src/sim/alliances.rs;engine-rust/src/sim/step.rs;engine-rust/src/sim/translated/batches/a23.rs	translated
 0x005a5990	FUN_005a5990	30	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02452_005a5990_FUN_005a5990.c	1	engine-rust/src/sim/translated/batches/a12.rs	translated
 0x005a5a26	FUN_005a5a26	53	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02453_005a5a26_FUN_005a5a26.c	0		decompiled_uncited
 0x005a5aff	FUN_005a5aff	147	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02454_005a5aff_FUN_005a5aff.c	0		decompiled_uncited
@@ -2903,7 +2903,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x005b6030	FUN_005b6030	113	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02901_005b6030_FUN_005b6030.c	3	engine-rust/src/handlers.rs;engine-rust/src/sim/mod.rs;engine-rust/src/sim/orders.rs	translated
 0x005b60b0	FUN_005b60b0	23	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02902_005b60b0_FUN_005b60b0.c	1	engine-rust/src/handlers.rs	translated
 0x005b6160	FUN_005b6160	13	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02903_005b6160_FUN_005b6160.c	3	engine-rust/docs/CHANGES-2026-11-09.md;engine-rust/src/sim/damage.rs;engine-rust/src/sim/mod.rs	translated
-0x005b6170	FUN_005b6170	94	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02904_005b6170_FUN_005b6170.c	4	engine-rust/docs/CAMPAIGN-TERRAN.md;engine-rust/src/handlers.rs;engine-rust/src/sim/alliances.rs;engine-rust/src/sim/step.rs	translated
+0x005b6170	FUN_005b6170	94	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02904_005b6170_FUN_005b6170.c	5	engine-rust/docs/CAMPAIGN-TERRAN.md;engine-rust/docs/TRANSLATED-INTEGRATION.md;engine-rust/src/handlers.rs;engine-rust/src/sim/alliances.rs;engine-rust/src/sim/step.rs	translated
 0x005b61ca	FUN_005b61ca	2	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02905_005b61ca_FUN_005b61ca.c	1	engine-rust/src/sim/translated/batches/a05.rs	translated
 0x005b61d0	FUN_005b61d0	17	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02906_005b61d0_FUN_005b61d0.c	4	engine-rust/docs/CHANGES-2026-11-09.md;engine-rust/src/data.rs;engine-rust/src/sim/tests.rs;engine-rust/src/sim/unit_queries.rs	translated
 0x005b61f0	FUN_005b61f0	34	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/02907_005b61f0_FUN_005b61f0.c	1	engine-rust/src/sim/translated/w16/a06.rs	translated
@@ -5815,7 +5815,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x006341c2	FUN_006341c2	28	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05813_006341c2_FUN_006341c2.c	0		decompiled_uncited
 0x006343c0	FUN_006343c0	50	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05814_006343c0_FUN_006343c0.c	0		decompiled_uncited
 0x006344c0	FUN_006344c0	91	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05815_006344c0_FUN_006344c0.c	1	engine-rust/src/ai_recovered/translated/a81.rs	translated
-0x00634520	FUN_00634520	73	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05816_00634520_FUN_00634520.c	1	engine-rust/src/ai_recovered/translated/a81.rs	translated
+0x00634520	FUN_00634520	73	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05816_00634520_FUN_00634520.c	4	engine-rust/docs/TRANSLATED-INTEGRATION.md;engine-rust/src/ai_recovered/translated/a81.rs;engine-rust/src/aiscript.rs;engine-rust/src/aiscript/defend.rs	translated
 0x00634570	FUN_00634570	194	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05817_00634570_FUN_00634570.c	1	engine-rust/src/ai_recovered/translated/a81.rs	translated
 0x006346b0	FUN_006346b0	295	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05818_006346b0_FUN_006346b0.c	1	engine-rust/src/ai_recovered/w15/a01.rs	translated
 0x006347e0	FUN_006347e0	108	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/05819_006347e0_FUN_006347e0.c	1	engine-rust/src/ai_recovered/translated/a81.rs	translated
@@ -6040,7 +6040,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x0063ba0e	FUN_0063ba0e	58	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06038_0063ba0e_FUN_0063ba0e.c	1	engine-rust/src/client/translated/a84.rs	translated
 0x0063bb34	FUN_0063bb34	153	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06039_0063bb34_FUN_0063bb34.c	0		decompiled_uncited
 0x0063bbcd	FUN_0063bbcd	39	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06040_0063bbcd_FUN_0063bbcd.c	1	engine-rust/src/client/translated/a84.rs	translated
-0x0063bef0	FUN_0063bef0	36	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06041_0063bef0_FUN_0063bef0.c	5	engine-rust/docs/CAMPAIGN-TERRAN.md;engine-rust/src/handlers.rs;engine-rust/src/orders.rs;engine-rust/src/sim/alliances.rs;engine-rust/src/sim/step.rs	translated
+0x0063bef0	FUN_0063bef0	36	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06041_0063bef0_FUN_0063bef0.c	6	engine-rust/docs/CAMPAIGN-TERRAN.md;engine-rust/docs/TRANSLATED-INTEGRATION.md;engine-rust/src/handlers.rs;engine-rust/src/orders.rs;engine-rust/src/sim/alliances.rs;engine-rust/src/sim/step.rs	translated
 0x0063c0c0	FUN_0063c0c0	67	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06042_0063c0c0_FUN_0063c0c0.c	1	engine-rust/src/client/translated/a85.rs	translated
 0x0063c110	FUN_0063c110	66	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06043_0063c110_FUN_0063c110.c	2	engine-rust/src/client/translated/a85.rs;engine-rust/src/handlers.rs	translated
 0x0063c190	FUN_0063c190	20	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/06044_0063c190_FUN_0063c190.c	1	engine-rust/src/client/translated/a85.rs	translated
@@ -11551,7 +11551,7 @@ address	name	size	thunk	body	evidence_count	evidence	status
 0x007945f0	FUN_007945f0	493	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11549_007945f0_FUN_007945f0.c	0		decompiled_uncited
 0x007947dd	FUN_007947dd	49	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11550_007947dd_FUN_007947dd.c	0		decompiled_uncited
 0x00794810	FUN_00794810	12	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11551_00794810_FUN_00794810.c	0		decompiled_uncited
-0x00794820	FUN_00794820	306	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11552_00794820_FUN_00794820.c	1	engine-rust/src/sim/translated/w16/a10.rs	translated
+0x00794820	FUN_00794820	306	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11552_00794820_FUN_00794820.c	4	engine-rust/docs/FIDELITY.md;engine-rust/docs/TRANSLATED-INTEGRATION.md;engine-rust/src/sim/translated/w16/a10.rs;engine-rust/src/ui_art.rs	translated
 0x00794960	FUN_00794960	99	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11553_00794960_FUN_00794960.c	1	engine-rust/src/sim/translated/w17/a09.rs	translated
 0x00794c7a	FUN_00794c7a	16	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11554_00794c7a_FUN_00794c7a.c	0		decompiled_uncited
 0x00794c8a	FUN_00794c8a	913	0	/home/cotizcesar/.cache/galaxycraft/decomp_full/11555_00794c8a_FUN_00794c8a.c	0		decompiled_uncited

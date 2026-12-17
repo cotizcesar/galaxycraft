@@ -58,39 +58,68 @@ const WIREFRAME_STATES: [[f32; 3]; 3] = [
     [200.0, 24.0, 24.0],
 ];
 
-/// Damage state (0 green, 1 yellow, 2 red) of the four wireframe sections
-/// of a unit with `hp` of `max_hp` (any unit, same scale).  The status
-/// wireframe is cut into four sections (four palette indices in SD, layers
-/// 0..=3 in HD); as the unit loses hit points they turn yellow one by one
-/// and then red, in an order that differs per unit (retail keeps a
-/// per-unit `wireframe_randomizer`; `seed` stands in for it).
-/// INFERENCE: thresholds chosen so the first section yellows at 8 %
-/// damage and the last turns red at 86 %; falsifier: a retail capture of a
-/// unit at a known hit point fraction.
+/// `0x00794820`: retail wireframe damage states (`0` green, `1` yellow,
+/// `2` red) of the four wireframe sections for a unit with `hp` of `max_hp`.
+/// Uses the unit's `wireframe_randomizer` byte (`seed & 0xff`) to permute
+/// the 4 slots via its 8-bit swap cascade and indexes the 10-band retail
+/// tables (`(hp * 9) / max_hp`, odd/even parity on bit 0).
 pub fn wireframe_states(hp: i32, max_hp: i32, seed: u32) -> [u8; 4] {
     if max_hp <= 0 || hp >= max_hp {
         return [0; 4];
     }
-    let damage = 100 - (hp.max(0) as i64 * 100 / max_hp as i64) as i32;
-    // A permutation of the sections from the seed.
-    let mut order = [0usize, 1, 2, 3];
-    let mut r = seed.wrapping_mul(2_654_435_761);
-    for k in (1..4).rev() {
-        r = r.rotate_left(7) ^ 0x9e37_79b9;
-        order.swap(k, (r % (k as u32 + 1)) as usize);
+    const ODD: [[u8; 4]; 10] = [
+        [2, 2, 2, 2],
+        [2, 2, 2, 1],
+        [2, 2, 1, 1],
+        [2, 2, 1, 0],
+        [2, 2, 0, 0],
+        [2, 1, 0, 0],
+        [2, 0, 0, 0],
+        [1, 0, 0, 0],
+        [1, 0, 0, 0],
+        [0, 0, 0, 0],
+    ];
+    const EVEN: [[u8; 4]; 10] = [
+        [2, 2, 2, 2],
+        [2, 2, 2, 1],
+        [2, 2, 1, 1],
+        [2, 1, 1, 1],
+        [2, 1, 1, 0],
+        [1, 1, 1, 0],
+        [1, 1, 0, 0],
+        [1, 0, 0, 0],
+        [1, 0, 0, 0],
+        [0, 0, 0, 0],
+    ];
+    let b = (seed & 0xff) as u8;
+    let mut perm = [0usize, 1, 2, 3];
+    if b & 0x01 != 0 {
+        perm.swap(0, 1);
     }
-    let mut out = [0u8; 4];
-    for (rank, &section) in order.iter().enumerate() {
-        let rank = rank as i32;
-        out[section] = if damage > 50 + 12 * rank {
-            2
-        } else if damage > 8 + 14 * rank {
-            1
-        } else {
-            0
-        };
+    if b & 0x02 != 0 {
+        perm.swap(1, 2);
     }
-    out
+    if b & 0x04 != 0 {
+        perm.swap(2, 3);
+    }
+    if b & 0x08 != 0 {
+        perm.swap(0, 3);
+    }
+    if b & 0x10 != 0 {
+        perm.swap(0, 1);
+    }
+    if b & 0x20 != 0 {
+        perm.swap(0, 1);
+    }
+    if b & 0x40 != 0 {
+        perm.swap(0, 1);
+    }
+    if b & 0x80 != 0 {
+        perm.swap(0, 1);
+    }
+    let row = ((hp.clamp(0, max_hp) as i64 * 9) / max_hp as i64) as usize;
+    let table = if b & 1 != 0 { &ODD } else { &EVEN };
+    std::array::from_fn(|s| table[row][perm[s]])
 }
 const WIREFRAME_SHIELD: [f32; 3] = [12.0, 72.0, 204.0];
 
@@ -1249,30 +1278,29 @@ mod wireframe_state_tests {
     #[test]
     fn sections_turn_yellow_then_red_as_hit_points_fall() {
         assert_eq!(wireframe_states(100, 100, 7), [0; 4]);
-        let count = |hp: i32, s: u8| {
-            wireframe_states(hp, 100, 7)
-                .iter()
-                .filter(|&&x| x == s)
-                .count()
-        };
-        // Light damage: some sections yellow, none red.
-        assert!(count(85, 1) >= 1 && count(85, 2) == 0);
-        // Half health: every section at least yellow.
-        assert_eq!(count(45, 0), 0);
-        // Nearly dead: all red.
-        assert_eq!(count(5, 2), 4);
-        // Monotonic: losing hit points never heals a section.
-        let mut prev = [0u8; 4];
-        for hp in (0..=100).rev() {
-            let now = wireframe_states(hp, 100, 7);
-            for k in 0..4 {
-                assert!(now[k] >= prev[k]);
+        assert_eq!(wireframe_states(100, 100, 0), [0; 4]);
+        // Exact retail bands (`0x00794820`): seed 0 (even, identity [0,1,2,3]).
+        assert_eq!(wireframe_states(89, 100, 0), [1, 0, 0, 0]); // row 8
+        assert_eq!(wireframe_states(67, 100, 0), [1, 1, 0, 0]); // row 6
+        assert_eq!(wireframe_states(56, 100, 0), [1, 1, 1, 0]); // row 5
+        assert_eq!(wireframe_states(45, 100, 0), [2, 1, 1, 0]); // row 4
+        assert_eq!(wireframe_states(0, 100, 0), [2, 2, 2, 2]); // row 0
+        // Odd seed 1 swaps slots (0, 1) and uses odd table (`row 6 = [2, 0, 0, 0]`).
+        assert_eq!(wireframe_states(67, 100, 1), [0, 2, 0, 0]);
+        // Monotonic across all hp values for both odd and even seeds.
+        for seed in [0u32, 1, 7, 14, 0xa5] {
+            let mut prev = [0u8; 4];
+            for hp in (0..=100).rev() {
+                let now = wireframe_states(hp, 100, seed);
+                for k in 0..4 {
+                    assert!(now[k] >= prev[k]);
+                }
+                prev = now;
             }
-            prev = now;
         }
         // The order depends on the unit.
         let differ =
-            (0..32).any(|seed| wireframe_states(80, 100, seed) != wireframe_states(80, 100, 7));
+            (0..32).any(|seed| wireframe_states(67, 100, seed) != wireframe_states(67, 100, 0));
         assert!(differ);
     }
 
