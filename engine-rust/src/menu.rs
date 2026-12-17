@@ -388,17 +388,17 @@ impl GameOptions {
     /// checkbox silences its channel.  INFERENCE: linear, the retail curve
     /// was not measured.
     pub fn mixer_gains(&self) -> (f32, f32) {
-        let music = if self.music_enabled {
-            self.music_volume.clamp(0.0, 1.0)
-        } else {
-            0.0
+        let pct = |on: bool, v: f32| {
+            let clamped =
+                crate::runtime::w24a26_clamp_volume((v.max(0.0) * 100.0).round() as u32) as i32;
+            (on, clamped)
         };
-        let effects = if self.sfx_enabled {
-            self.sfx_volume.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        (music, effects)
+        let vols = crate::client::w24a04_volumes(
+            pct(self.music_enabled, self.music_volume),
+            pct(self.sfx_enabled, self.sfx_volume),
+            (false, 0),
+        );
+        (vols.music, vols.sfx)
     }
 }
 

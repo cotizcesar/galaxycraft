@@ -6,6 +6,9 @@
 //! framebuffer with `minifb`; `sc_shot` writes it to an image for headless
 //! verification.
 
+#[path = "render_fx.rs"]
+mod render_fx;
+
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -150,62 +153,6 @@ impl Framebuffer {
         }
     }
 
-    /// Blend what was drawn over a saved rectangle back towards the saved
-    /// pixels: `keep` (0..=255) is how much of the new drawing remains.  A
-    /// cloaked unit is drawn normally and then faded this way.
-    /// Darken what was drawn over a saved rectangle (a building remembered
-    /// under the SD fog): each changed pixel is scaled by `keep` / 256.
-    pub fn dim_changed(&mut self, saved: &SavedRect, keep: u32) {
-        for yy in 0..saved.h {
-            let row = (saved.y + yy) as usize * self.width as usize + saved.x as usize;
-            for xx in 0..saved.w {
-                let old = saved.pixels[(yy * saved.w + xx) as usize];
-                let new = self.pixels[row + xx as usize];
-                if old != new {
-                    let ch = |s: u32| ((new >> s) & 0xff) * keep / 256;
-                    self.pixels[row + xx as usize] =
-                        (new & 0xff00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
-                }
-            }
-        }
-    }
-
-    /// Cloak look: where something was drawn over the saved background,
-    /// show the background seen through it, displaced sideways by a
-    /// ripple that moves with `phase`, lightly lit by the unit (`keep` /
-    /// 256 of the unit's colour).  Retail's cloaked draw function shifts
-    /// the screen pixels behind the unit's shape the same way.
-    pub fn refract_rect(&mut self, saved: &SavedRect, keep: u8, phase: u32) {
-        for yy in 0..saved.h {
-            let row = (saved.y + yy) as usize * self.width as usize + saved.x as usize;
-            // Two to four pixels, changing every couple of rows.
-            let shift = 2 + ((yy as u32 / 2 + phase) % 3) as i32;
-            for xx in 0..saved.w {
-                let old = saved.pixels[(yy * saved.w + xx) as usize];
-                let new = self.pixels[row + xx as usize];
-                if old == new {
-                    continue;
-                }
-                let sx = (xx + shift).clamp(0, saved.w - 1);
-                let behind = Rgb(saved.pixels[(yy * saved.w + sx) as usize]);
-                self.pixels[row + xx as usize] = behind.blend(Rgb(new), keep).0;
-            }
-        }
-    }
-
-    pub fn fade_rect(&mut self, saved: &SavedRect, keep: u8) {
-        for yy in 0..saved.h {
-            let row = (saved.y + yy) as usize * self.width as usize + saved.x as usize;
-            for xx in 0..saved.w {
-                let old = Rgb(saved.pixels[(yy * saved.w + xx) as usize]);
-                let new = Rgb(self.pixels[row + xx as usize]);
-                if old.0 != new.0 {
-                    self.pixels[row + xx as usize] = old.blend(new, keep).0;
-                }
-            }
-        }
-    }
-
     #[inline]
     pub fn get(&self, x: i32, y: i32) -> Rgb {
         if x >= 0 && y >= 0 && x < self.width && y < self.height {
@@ -235,12 +182,28 @@ impl Framebuffer {
     }
 
     pub fn line(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, color: Rgb) {
-        let dx = (x1 - x0).abs();
-        let dy = -(y1 - y0).abs();
-        let sx = if x0 < x1 { 1 } else { -1 };
-        let sy = if y0 < y1 { 1 } else { -1 };
+        if self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let r = [0, 0, (self.width - 1) as i16, (self.height - 1) as i16];
+        let (mut x, mut y, x1, y1) = if [x0, y0, x1, y1, self.width, self.height]
+            .into_iter()
+            .all(|v| i16::try_from(v).is_ok())
+        {
+            match crate::runtime::w24a22_clip_line(
+                (x0 as i16, y0 as i16),
+                (x1 as i16, y1 as i16),
+                &r,
+            ) {
+                Some(((ax, ay), (bx, by))) => (ax as i32, ay as i32, bx as i32, by as i32),
+                None => return,
+            }
+        } else {
+            (x0, y0, x1, y1)
+        };
+        let (dx, dy) = ((x1 - x).abs(), -(y1 - y).abs());
+        let (sx, sy) = (if x < x1 { 1 } else { -1 }, if y < y1 { 1 } else { -1 });
         let mut err = dx + dy;
-        let (mut x, mut y) = (x0, y0);
         loop {
             self.put(x, y, color);
             if x == x1 && y == y1 {

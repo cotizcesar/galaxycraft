@@ -252,3 +252,12 @@ call graph so those rows are no longer queued.  Waves are paused.
   - `0x00794820` (`wireframe_states`): exact 8-bit `wireframe_randomizer` permutation cascade + odd/even 10-band `(hp * 9) / max_hp` tables (`ui_art.rs`, driven by `SimUnit::wireframe_randomizer`).
   - `0x00634520` (`defenseuse_*`): per-slot 20-entry defender list accumulation (`aiscript.rs`, `aiscript/defend.rs`).
 
+## Waves 39–40 & Direct Engine Wiring (2026-12-16)
+
+- **Waves 39–40** (`runtime/w39`, `runtime/w40`): `+54` pure reference translations (`+36/37` 97% yield in Wave 39, `+18/18` 100% yield in Wave 40; ledger `5894 -> 5948`; `pm_gl`/`pm_dx12`/`pm_gles` resource constructors, zlib `inflateInit2_`, bzip2 `BZ2_bzCompressInit`, slab-allocator free path).
+- **Newly wired retail helpers** (verified in `tests/wired_helpers.rs`):
+  - `0x00934080` (`w26a13_pcx_rle_decode`): decodes the 1-plane PCX scanline in `team_colors::tunit_ramps` (`team_colors.rs`).
+  - `0x0076b970` (`w24a22_clip_line`): Cohen-Sutherland viewport clipping inside `Framebuffer::line` (`render.rs`).
+  - `0x0077e0a0` + `0x0077e0e0` (`w24a26_clamp_volume`, `w24a04_volumes`): percentage clamp + enable-gated mixer gain calculation inside `GameOptions::mixer_gains` (`menu.rs`).
+  - `0x00775750` (`w31a08_scroll_direction`): arrow-key camera scroll direction vector inside `App::handle_game_input` (`bin/sc_view/game_input.rs`).
+

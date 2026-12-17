@@ -46,7 +46,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `bin/sc_view/draw_world.rs` | 1593 | `impl App`: draw world (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/fog_memory.rs` | 121 | Fog of war memory: enemy buildings the local player has scouted stay |
 | `bin/sc_view/game_dialog.rs` | 1091 | `impl App`: game dialog (moved out of `sc_view.rs` by scripts/split_impl.py). |
-| `bin/sc_view/game_input.rs` | 1181 | `impl App`: game input (moved out of `sc_view.rs` by scripts/split_impl.py). |
+| `bin/sc_view/game_input.rs` | 1188 | `impl App`: game input (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/game_loop.rs` | 505 | `impl App`: game loop (moved out of `sc_view.rs` by scripts/split_impl.py). |
 | `bin/sc_view/gamepad.rs` | 842 | Gamepad support: one optional `gilrs` backend that turns a standard |
 | `bin/sc_view/hotkeys.rs` | 868 | `impl App`: hotkeys (moved out of `sc_view.rs` by scripts/split_impl.py). |
@@ -138,12 +138,13 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `ready_room.rs` | 274 | The mission briefing "ready room" script (`MBRF` section of a campaign |
 | `render/grp_flat.rs` | 25 |  |
 | `render/view_scale_tests.rs` | 74 |  |
-| `render.rs` | 5509 | Software renderer for the reconstructed rules engine. |
+| `render.rs` | 5472 | Software renderer for the reconstructed rules engine. |
+| `render_fx.rs` | 62 | Rectangle post-effects on [`super::Framebuffer`] (`dim_changed`, cloak |
 | `replay.rs` | 1441 | Deterministic command log: save games, replays and LAN sync share it. |
 | `replay_tests.rs` | 181 |  |
 | `retail.rs` | 2632 | Read-only access to the retail StarCraft installation. |
 | `retail_replay.rs` | 662 | Reader for the retail StarCraft Remastered `.rep` container. |
-| `runtime/mod.rs` | 91 | Runtime/library translations recovered from the shipped image. |
+| `runtime/mod.rs` | 95 | Runtime/library translations recovered from the shipped image. |
 | `runtime/translated/a41.rs` | 811 |  |
 | `runtime/translated/a42.rs` | 564 |  |
 | `runtime/translated/a43.rs` | 1500 |  |
@@ -191,7 +192,7 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 | `sim/workers.rs` | 684 | `impl World`: workers (moved out of `mod.rs` by scripts/split_impl.py). |
 | `sim/zerg.rs` | 168 | `impl World`: Zerg-specific production (Nydus exits and Larva spawning). |
 | `tables.rs` | 600 | Additional column-major tables recovered from the shipped CASC data. |
-| `team_colors.rs` | 141 | Retail team colours: the eight shades of each slot colour, read from |
+| `team_colors.rs` | 135 | Retail team colours: the eight shades of each slot colour, read from |
 | `tech.rs` | 300 | The hard-coded build/research tree. |
 | `text.rs` | 1231 | Remastered front-end text: the shipped TrueType faces. |
 | `transmission.rs` | 256 | Trigger text and map audio: what the player reads and hears when a |
@@ -212,5 +213,5 @@ Sizes are lines.  Find a function with `rg -n 'fn name' engine-rust/src`.
 |---|---|---|
 | `ai_recovered/wNN/` | 5 | 2530 |
 | `client/wNN/` | 124 | 37599 |
-| `runtime/wNN/` | 545 | 82098 |
+| `runtime/wNN/` | 548 | 86912 |
 | `sim/translated/wNN/` | 56 | 23867 |
